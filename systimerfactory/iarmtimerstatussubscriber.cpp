@@ -31,19 +31,23 @@ IarmTimerStatusSubscriber::IarmTimerStatusSubscriber(string sub):IarmSubscriber(
       IARM_Result_t init_result = IARM_Bus_Init(m_subscriber.c_str());
       if (init_result != IARM_RESULT_SUCCESS) {
          RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM_Bus_Init failed with result %d\n",__FUNCTION__,__LINE__,init_result);
+         m_iarmReady = false;
          return;
       }
 
       IARM_Result_t connect_result = IARM_Bus_Connect();
       if (connect_result != IARM_RESULT_SUCCESS) {
          RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM_Bus_Connect failed with result %d\n",__FUNCTION__,__LINE__,connect_result);
+         m_iarmReady = false;
          return;
       }
 
+      m_iarmReady = true;
       RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IARM bus initialized and connected successfully\n",__FUNCTION__,__LINE__);
    }
    else
    {
+      m_iarmReady = true;
       RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IarmTimerStatusSubscriber IARM_Bus_IsConnected Success \n",__FUNCTION__,__LINE__);
    }
    RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Exit\n",__FUNCTION__,__LINE__);
@@ -55,9 +59,19 @@ bool IarmTimerStatusSubscriber::subscribe(string eventname,funcPtr fptr)
 
    bool retCode = false;
 
+   if (!m_iarmReady) {
+      RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM is not ready. Subscription aborted\n",__FUNCTION__,__LINE__);
+      return false;
+   }
+
    if (TIMER_STATUS_MSG == eventname) 
    {
-      retCode = (IARM_Bus_RegisterCall(eventname.c_str(),(IARM_BusCall_t)fptr) == IARM_RESULT_SUCCESS);
+      IARM_Result_t reg_result = IARM_Bus_RegisterCall(eventname.c_str(),(IARM_BusCall_t)fptr);
+      retCode = (reg_result == IARM_RESULT_SUCCESS);
+      
+      if (!retCode) {
+         RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM_Bus_RegisterCall failed with result %d\n",__FUNCTION__,__LINE__,reg_result);
+      }
    }
    else
    {

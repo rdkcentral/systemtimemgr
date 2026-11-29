@@ -27,6 +27,7 @@ class IarmPowerSubscriber:public IarmSubscriber
 {
 	private:
 		funcPtr m_powerHandler;
+		bool m_iarmReady = false;
 	public:
 		IarmPowerSubscriber(string sub);
 		bool subscribe(string eventname,funcPtr fptr);
