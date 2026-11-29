@@ -160,9 +160,15 @@ void SysTimeMgr::initialize()
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME POWER_CHANGE_MSG Invoke\n",__FUNCTION__,__LINE__);
     m_subscriber      = createSubscriber("iarm",IARM_BUS_SYSTIME_MGR_NAME,POWER_CHANGE_MSG);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IarmTimerStatusSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    bool timerSubscribed = m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    if (!timerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to timer status event\n",__FUNCTION__,__LINE__);
+    }
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IpowerControllerSubscriber or IarmPowerSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    bool powerSubscribed = m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    if (!powerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to power change event\n",__FUNCTION__,__LINE__);
+    }
 #else    
     m_publish = createPublish("test",IARM_BUS_SYSTIME_MGR_NAME);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME TIMER_STATUS_MSG Invoke\n",__FUNCTION__,__LINE__);
@@ -170,9 +176,15 @@ void SysTimeMgr::initialize()
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME POWER_CHANGE_MSG Invoke\n",__FUNCTION__,__LINE__);
     m_subscriber      = createSubscriber("test",IARM_BUS_SYSTIME_MGR_NAME,POWER_CHANGE_MSG);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IarmTimerStatusSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    bool timerSubscribed = m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    if (!timerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to timer status event\n",__FUNCTION__,__LINE__);
+    }
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IpowerControllerSubscriber or IarmPowerSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    bool powerSubscribed = m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    if (!powerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to power change event\n",__FUNCTION__,__LINE__);
+    }
 #endif
     
     //Initialize Path Event Map

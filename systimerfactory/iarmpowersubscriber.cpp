@@ -28,7 +28,8 @@ IarmPowerSubscriber::IarmPowerSubscriber(string sub):IarmSubscriber(sub),m_power
 {
 	RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Entry\n",__FUNCTION__,__LINE__);
 	int registered=0;
-	if (IARM_RESULT_SUCCESS != IARM_Bus_IsConnected(m_subscriber.c_str(),&registered))
+	IARM_Result_t connectionResult = IARM_Bus_IsConnected(m_subscriber.c_str(),&registered);
+	if (connectionResult != IARM_RESULT_SUCCESS || !registered)
 	{
 		IARM_Result_t init_result = IARM_Bus_Init(m_subscriber.c_str());
 		if (init_result != IARM_RESULT_SUCCESS) {
