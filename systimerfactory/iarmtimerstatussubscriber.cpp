@@ -61,8 +61,12 @@ bool IarmTimerStatusSubscriber::subscribe(string eventname,funcPtr fptr)
    bool retCode = false;
 
    if (!m_iarmReady) {
-      RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM is not ready. Subscription aborted\n",__FUNCTION__,__LINE__);
-      return false;
+      int registered = 0;
+      m_iarmReady = (IARM_Bus_IsConnected(m_subscriber.c_str(), &registered) == IARM_RESULT_SUCCESS && registered != 0);
+      if (!m_iarmReady) {
+         RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:IARM is not ready. Subscription aborted\n",__FUNCTION__,__LINE__);
+         return false;
+      }
    }
 
    if (TIMER_STATUS_MSG == eventname) 
