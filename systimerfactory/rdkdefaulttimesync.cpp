@@ -40,6 +40,38 @@ void t2ValNotify( char *marker, char *val )
 }
 #endif
 
+static bool safe_strftime(char* buf, size_t bufsize, long long time_val) {
+    time_t safe_time = static_cast<time_t>(time_val);
+
+    if (static_cast<long long>(safe_time) != time_val) {
+        snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:time_t conversion failed for time_val=%lld\n",
+                __FUNCTION__, __LINE__, time_val);
+        return false;
+    }
+
+    struct tm tm_result {};
+
+    if (localtime_r(&safe_time, &tm_result) == nullptr) {
+        snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:localtime_r() failed for time_val=%lld (errno=%d)\n",
+                __FUNCTION__, __LINE__, time_val, errno);
+        return false;
+    }
+
+    if (strftime(buf, bufsize, "%A %c", &tm_result) == 0) {
+        snprintf(buf, bufsize, "Format error (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:strftime() failed for time_val=%lld\n",
+                __FUNCTION__, __LINE__, time_val);
+        return false;
+    }
+
+    return true;
+}
+
 using namespace std::chrono;
 map<string, string> RdkDefaultTimeSync::tokenize(string const& s,string token)
 {
@@ -113,8 +145,7 @@ long long RdkDefaultTimeSync::getTime()
 	if (clock_time > ver_time)
 	{
 		char timeStr[100] = {0};
-		time_t safe_clock_time = static_cast<time_t>(clock_time); // Explicit conversion to time_t
-                strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&safe_clock_time)); // Pass time_t pointer
+		safe_strftime(timeStr, sizeof(timeStr), clock_time);
 		RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning Last Known Good Time, time = %s \n",__FUNCTION__,__LINE__,timeStr);
 		#ifdef T2_EVENT_ENABLED
 		t2ValNotify((char *) "SYST_INFO_SYSLKG_split",timeStr);
@@ -124,8 +155,7 @@ long long RdkDefaultTimeSync::getTime()
 	}
 	m_currentTime = ver_time;
 	char timeStr[100] = {0};
-	time_t safe_ver_time = static_cast<time_t>(ver_time); // Explicit conversion to time_t
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&safe_ver_time)); // Pass time_t pointer
+	safe_strftime(timeStr, sizeof(timeStr), ver_time);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning build time, Time = %s\n",__FUNCTION__,__LINE__,timeStr);
 	#ifdef T2_EVENT_ENABLED
         t2CountNotify("SYST_INFO_SYSBUILD",1);
@@ -142,8 +172,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 
 	long long updatetime = locTime;
 	char timeStr[100] = {0};
-	time_t localTime = static_cast<time_t>(locTime);
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&localTime));
+	safe_strftime(timeStr, sizeof(timeStr), locTime);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 	if (updatetime == 0)
 	{
@@ -170,8 +199,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	}
 
 	memset(timeStr,0,sizeof(timeStr));
-	time_t currentTime = static_cast<time_t>(m_currentTime);
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&currentTime));
+	safe_strftime(timeStr, sizeof(timeStr), m_currentTime);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time in file. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,m_currentTime);
 
 	ofstream timefile(m_path.c_str(),ios::out);
