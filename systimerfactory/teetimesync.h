@@ -37,6 +37,37 @@ extern "C"
 }
 
 using namespace std;
+
+static bool safe_strftime(char* buf, size_t bufsize, long long time_val)
+{
+	time_t safe_time = static_cast<time_t>(time_val);
+
+	if (static_cast<long long>(safe_time) != time_val) {
+		snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"time_t conversion failed for time_val=%lld\n", time_val);
+		return false;
+	}
+
+	struct tm tm_result = {};
+
+	if (localtime_r(&safe_time, &tm_result) == nullptr) {
+		snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"localtime_r failed for time_val=%lld\n", time_val);
+		return false;
+	}
+
+	if (strftime(buf, bufsize, "%A %c", &tm_result) == 0) {
+		snprintf(buf, bufsize, "Format error (%lld)", time_val);
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"strftime failed for time_val=%lld\n", time_val);
+		return false;
+	}
+
+	return true;
+}
+
 class TeeTimeSync: public ITimeSync
 {
 	public: 
@@ -44,7 +75,7 @@ class TeeTimeSync: public ITimeSync
 		~TeeTimeSync(){}
 		void  updateTime(long long locTime) {
 			char timeStr[100] = {0};
-			strftime(timeStr, sizeof(timeStr), "%A %c", localtime((time_t*)&locTime));
+			safe_strftime(timeStr, sizeof(timeStr), locTime);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 #ifdef ENABLE_IARM
 			IARM_Bus_MFRLib_SecureTime_Param param = (IARM_Bus_MFRLib_SecureTime_Param)locTime;
@@ -93,7 +124,7 @@ class TeeTimeSync: public ITimeSync
 			}
 #endif //ENABLE_IARM
 			char timeStr[100] = {0};
-			strftime(timeStr, sizeof(timeStr), "%A %c", localtime((time_t*)&ret));
+			safe_strftime(timeStr, sizeof(timeStr), ret);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Returning = %lld, Converted Current Time in TEE: %s \n",__FUNCTION__,__LINE__,ret,timeStr);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning Last Known Good Time, time = %s \n",__FUNCTION__,__LINE__,timeStr);
 			return ret;
