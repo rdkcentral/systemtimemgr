@@ -86,6 +86,10 @@ struct NetworkSharedState {
     std::mutex             mutex;
     std::condition_variable cv;
     bool                   stopProcessing = false;
+    std::chrono::steady_clock::time_point lastProcessedTime;
+    std::chrono::steady_clock::time_point lastTransitionTime;
+    static constexpr int RATE_LIMIT_MS = 60000;  /* 60 second rate limit */
+    static constexpr int DEBOUNCE_MS = 5000;     /* 5 second debounce for state transitions */
 };
 
 static NetworkSharedState& sharedState()
@@ -281,7 +285,12 @@ static void processInternetOnline()
  * MUST return immediately: only updates state and signals the processing thread.
  *
  * lastStatus is always updated here so that an up→down→up sequence is never
- * lost: we track the down event so the next up is not seen as a duplicate. */
+ * lost: we track the down event so the next up is not seen as a duplicate.
+ *
+ * ADDED: Rate-limit internet-up processing to prevent flapping attacks.
+ * - Minimum 60s between processInternetOnline() invocations (rate limit)
+ * - Ignore rapid down→up transitions within 5s of last state change (debounce)
+ * - Log all throttled/rejected events for security monitoring */
 void handle_internetStatusChange(const JsonObject& params)
 {
     std::string status;
@@ -296,14 +305,60 @@ void handle_internetStatusChange(const JsonObject& params)
 
     std::lock_guard<std::mutex> lock(sharedState().mutex);
     std::string prev = lastStatus;
-    lastStatus = normalizedStatus;  /* always track latest state, even non-connected */
+    lastStatus = normalizedStatus;
 
-    if (normalizedStatus != "fully_connected" || normalizedStatus == prev) {
-        RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
-                "[%s:%d]: CHRONY: Internet status=%s (prev=%s) — no action needed\n",
-                __FUNCTION__, __LINE__, normalizedStatus.c_str(), prev.c_str());
+    auto now = std::chrono::steady_clock::now();
+    bool isFullyConnected = (normalizedStatus == "fully_connected");
+    bool stateChanged = (normalizedStatus != prev);
+
+    if (!isFullyConnected) {
+        /* Transitioning away from fully_connected */
+        if (stateChanged) {
+            sharedState().lastTransitionTime = now;
+            RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
+                    "[%s:%d]: CHRONY: Internet status=%s (prev=%s) — no action needed\n",
+                    __FUNCTION__, __LINE__, normalizedStatus.c_str(), prev.c_str());
+        }
         return;
     }
+
+    if (!stateChanged) {
+        /* Duplicate fully_connected — ignore */
+        RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
+                "[%s:%d]: CHRONY: Duplicate fully_connected — ignoring\n",
+                __FUNCTION__, __LINE__);
+        return;
+    }
+
+    /* New fully_connected transition. Apply debounce and rate-limit checks. */
+
+    /* Check debounce: reject rapid down→up transitions within 5s */
+    auto timeSinceTransition = std::chrono::duration_cast<std::chrono::milliseconds>(
+        now - sharedState().lastTransitionTime);
+    if (timeSinceTransition.count() < NetworkSharedState::DEBOUNCE_MS) {
+        RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
+                "[%s:%d]: CHRONY: Rapid state transition detected (%.0f ms since last change) — "
+                "debounce threshold %.0f ms — IGNORING event (potential flapping attack)\n",
+                __FUNCTION__, __LINE__, static_cast<double>(timeSinceTransition.count()),
+                static_cast<double>(NetworkSharedState::DEBOUNCE_MS));
+        return;
+    }
+
+    /* Check rate limit: enforce minimum 60s between processInternetOnline() calls */
+    auto timeSinceProcessed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        now - sharedState().lastProcessedTime);
+    if (timeSinceProcessed.count() < NetworkSharedState::RATE_LIMIT_MS) {
+        RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
+                "[%s:%d]: CHRONY: Rate-limit active (%.0f ms since last processing) — "
+                "threshold %.0f ms — THROTTLING event (potential DoS attack)\n",
+                __FUNCTION__, __LINE__, static_cast<double>(timeSinceProcessed.count()),
+                static_cast<double>(NetworkSharedState::RATE_LIMIT_MS));
+        return;
+    }
+
+    /* Passed all checks — allow processing */
+    sharedState().lastTransitionTime = now;
+    sharedState().lastProcessedTime = now;
 
     RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
             "[%s:%d]: CHRONY: Internet status changed to fully_connected — signalling processing thread\n",
