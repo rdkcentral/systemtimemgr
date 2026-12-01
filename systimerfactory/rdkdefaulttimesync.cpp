@@ -19,7 +19,6 @@
 #include "irdklog.h"
 #include <string.h>
 #include <chrono>
-#include <climits>
 #ifdef T2_EVENT_ENABLED
 #include <telemetry_busmessage_sender.h>
 #endif
@@ -133,50 +132,16 @@ long long RdkDefaultTimeSync::getTime()
 	//5. else return clock time.
 	//6. update Current Time with what we are returning.        
 
-	long long clock_time = 0, ver_time = 0;
+
+	long long clock_time = 0,ver_time = 0;
 	fstream myfile(m_path.c_str(), std::ios_base::in);
 	if (myfile.is_open())
 	{
-		if (!(myfile >> clock_time))
-		{
-			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]:Failed to read clock_time from file\n",
-					__FUNCTION__, __LINE__);
-			clock_time = 0;
-		}
-	}
-	else
-	{
-		RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-				"[%s:%d]:Clock file not found at %s\n",
-				__FUNCTION__, __LINE__, m_path.c_str());
+		myfile>>clock_time; 
 	}
 
+ 
 	ver_time = buildtime();
-	
-	// Validate clock_time: reject negative or extreme values to prevent localtime() overflow
-	// glibc localtime() fails (returns NULL) for timestamps beyond tm_year representable range
-	// Clamp to a reasonable upper bound: BUILD_TIME + 100 years (approximately)
-	const long long MAX_YEAR_LIMIT = 100LL * 365 * 24 * 3600; // ~100 years in seconds
-	long long max_valid_time = ver_time + MAX_YEAR_LIMIT;
-	
-	if (clock_time < 0)
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Invalid negative clock_time=%lld, using build time\n",
-				__FUNCTION__, __LINE__, clock_time);
-		clock_time = 0;
-	}
-	else if (clock_time > max_valid_time)
-	{
-		char timeStr[100] = {0};
-		safe_strftime(timeStr, sizeof(timeStr), clock_time);
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Clock_time=%lld exceeds maximum valid time, using build time. Converted time: %s\n",
-				__FUNCTION__, __LINE__, clock_time, timeStr);
-		clock_time = 0;
-	}
-
 	if (clock_time > ver_time)
 	{
 		char timeStr[100] = {0};
@@ -207,106 +172,40 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 
 	long long updatetime = locTime;
 	char timeStr[100] = {0};
-	
-	// Log the input time
-	if (!safe_strftime(timeStr, sizeof(timeStr), locTime))
-	{
-		RDK_LOG(RDK_LOG_WARNING, LOG_SYSTIME,
-				"[%s:%d]:Failed to format input time %lld\n",
-				__FUNCTION__, __LINE__, locTime);
-	}
-	else
-	{
-		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
-				"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld\n",
-				__FUNCTION__, __LINE__, timeStr, locTime);
-	}
-
+	safe_strftime(timeStr, sizeof(timeStr), locTime);
+	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 	if (updatetime == 0)
 	{
 		//Since Time is not secure yet, try to see if we can set the current time.
 		updatetime = static_cast<long long>(time(NULL));
 		struct timespec ts;
-		if (clock_gettime(CLOCK_REALTIME, &ts) == 0)
-		{
+		if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
 			auto duration = seconds{ts.tv_sec} + nanoseconds{ts.tv_nsec};
 			updatetime = static_cast<long long>(system_clock::to_time_t(time_point<system_clock, seconds>(duration_cast<seconds>(duration))));
-			RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-					"[%s:%d]:Clock_gettime succeeded, using CLOCK_REALTIME\n",
-					__FUNCTION__, __LINE__);
+			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]: Clock_gettime Call succeeded with REAL time.\n",__FUNCTION__,__LINE__);
 		}
-		else
-		{
-			RDK_LOG(RDK_LOG_WARNING, LOG_SYSTIME,
-					"[%s:%d]:Clock_gettime failed, using time()\n",
-					__FUNCTION__, __LINE__);
-		}
+
 	}
 
-	// Validate and update m_currentTime with safety checks
 	if (updatetime >= m_currentTime)
 	{
 		//Time can be advanced since time is greater than previous time.
 		m_currentTime = updatetime;
-		RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-				"[%s:%d]:Time advanced from previous value\n",
-				__FUNCTION__, __LINE__);
 	}
 	else
 	{
-		//Increment by 10 minutes - but protect against overflow
-		if (m_currentTime <= LLONG_MAX - (10*60))
-		{
-			m_currentTime += 10*60;
-			RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-					"[%s:%d]:Time incremented by 10 minutes\n",
-					__FUNCTION__, __LINE__);
-		}
-		else
-		{
-			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]:Overflow protection: m_currentTime too large, skipping increment\n",
-					__FUNCTION__, __LINE__);
-		}
+		//Increment by 10 minutes.
+		m_currentTime += 10*60;
 	}
 
-	memset(timeStr, 0, sizeof(timeStr));
-	if (!safe_strftime(timeStr, sizeof(timeStr), m_currentTime))
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Failed to format time for file update. m_currentTime=%lld\n",
-				__FUNCTION__, __LINE__, m_currentTime);
-		// Still attempt to write the numeric value
-	}
-	else
-	{
-		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
-				"[%s:%d]:Updating Time in file. Converted Time: %s, Actual value: %lld\n",
-				__FUNCTION__, __LINE__, timeStr, m_currentTime);
-	}
+	memset(timeStr,0,sizeof(timeStr));
+	safe_strftime(timeStr, sizeof(timeStr), m_currentTime);
+	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time in file. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,m_currentTime);
 
-	ofstream timefile(m_path.c_str(), ios::out);
+	ofstream timefile(m_path.c_str(),ios::out);
 	if (timefile.is_open())
 	{
-		timefile << updatetime << "\n";
-		if (timefile.fail())
-		{
-			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]:Failed to write time to file at %s\n",
-					__FUNCTION__, __LINE__, m_path.c_str());
-		}
-		else
-		{
-			RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-					"[%s:%d]:Successfully wrote time %lld to file\n",
-					__FUNCTION__, __LINE__, updatetime);
-		}
+		timefile<<updatetime<<"\n";
 		timefile.close();
-	}
-	else
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Failed to open file for writing at %s\n",
-				__FUNCTION__, __LINE__, m_path.c_str());
 	}
 }
