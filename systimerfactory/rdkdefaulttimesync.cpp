@@ -211,7 +211,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	// Log the input time
 	if (!safe_strftime(timeStr, sizeof(timeStr), locTime))
 	{
-		RDK_LOG(RDK_LOG_WARNING, LOG_SYSTIME,
+		RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
 				"[%s:%d]:Failed to format input time %lld\n",
 				__FUNCTION__, __LINE__, locTime);
 	}
@@ -237,7 +237,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 		}
 		else
 		{
-			RDK_LOG(RDK_LOG_WARNING, LOG_SYSTIME,
+			RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
 					"[%s:%d]:Clock_gettime failed, using time()\n",
 					__FUNCTION__, __LINE__);
 		}
