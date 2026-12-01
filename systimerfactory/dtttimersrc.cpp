@@ -92,7 +92,7 @@ long long DttTimeSrc::getTimeSec()
           }
           else if (result["success"].asBool()) {
              const Json::Value& infoNode = result["info"];
-             if (!infoNode.isObject() || !infoNode.isMember("timeUtc") || !infoNode["timeUtc"].isString()) {
+             if (!infoNode.isObject() || !infoNode.isMember("timeUtc") || (!infoNode["timeUtc"].isString() && !infoNode["timeUtc"].isIntegral())) {
                 RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Malformed getBroadcastTimeInfo reply (info.timeUtc). \n",__FUNCTION__,__LINE__);
              }
              else {
