@@ -272,8 +272,3 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 				__FUNCTION__, __LINE__, m_path.c_str());
 	}
 }
-
-
-
-
-check all the warining fix have been done, unwanter fix are removed... is this fine ?
