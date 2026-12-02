@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+
 #include "systimemgr.h"
 #include <stdlib.h>
 #include <vector>
@@ -109,13 +110,32 @@ void SysTimeMgr::initialize()
 	    {
 	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
 		    if (category == "timesrc")
-		    {
-			    m_timerSrc.push_back(createTimeSrc(type,m_directory + objargs));
+			    {
+			    auto* source = createTimeSrc(type, m_directory + objargs);
+			    if (source != nullptr)
+			    {
+				    m_timerSrc.push_back(source);
+			    }
+			    else
+			    {
+				    RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					    "Unsupported or unavailable time source: %s\n", type.c_str());
+			    }
 		    }
 		    else if (category == "timesync")
 		    {
-			    m_timerSync.push_back(createTimeSync(type,m_directory + objargs));
+			    auto* sync = createTimeSync(type, m_directory + objargs);
+			    if (sync != nullptr)
+			    {
+				    m_timerSync.push_back(sync);
+			    }
+			    else
+			    {
+				    RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+						    "Unsupported or unavailable time sync: %s\n", type.c_str());
+			    }
 		    }
+
 	    }
 	    cfgFile.close();
     }
@@ -140,9 +160,15 @@ void SysTimeMgr::initialize()
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME POWER_CHANGE_MSG Invoke\n",__FUNCTION__,__LINE__);
     m_subscriber      = createSubscriber("iarm",IARM_BUS_SYSTIME_MGR_NAME,POWER_CHANGE_MSG);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IarmTimerStatusSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    bool timerSubscribed = m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    if (!timerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to timer status event\n",__FUNCTION__,__LINE__);
+    }
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IpowerControllerSubscriber or IarmPowerSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    bool powerSubscribed = m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    if (!powerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to power change event\n",__FUNCTION__,__LINE__);
+    }
 #else    
     m_publish = createPublish("test",IARM_BUS_SYSTIME_MGR_NAME);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME TIMER_STATUS_MSG Invoke\n",__FUNCTION__,__LINE__);
@@ -150,9 +176,15 @@ void SysTimeMgr::initialize()
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:createSubscriber IARM_BUS_SYSTIME_MGR_NAME POWER_CHANGE_MSG Invoke\n",__FUNCTION__,__LINE__);
     m_subscriber      = createSubscriber("test",IARM_BUS_SYSTIME_MGR_NAME,POWER_CHANGE_MSG);
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IarmTimerStatusSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    bool timerSubscribed = m_tmrsubscriber->subscribe(TIMER_STATUS_MSG,SysTimeMgr::getTimeStatus);
+    if (!timerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to timer status event\n",__FUNCTION__,__LINE__);
+    }
     RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:IpowerControllerSubscriber or IarmPowerSubscriber Invoke \n",__FUNCTION__,__LINE__);
-    m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    bool powerSubscribed = m_subscriber->subscribe(POWER_CHANGE_MSG,SysTimeMgr::powerhandler);
+    if (!powerSubscribed) {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to subscribe to power change event\n",__FUNCTION__,__LINE__);
+    }
 #endif
     
     //Initialize Path Event Map
