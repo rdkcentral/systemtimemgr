@@ -177,8 +177,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	ofstream timefile(m_path.c_str(),ios::out);
 	if (timefile.is_open())
 	{
-		// Save the validated m_currentTime (updatetime if not older, else previous + 10 min), not the raw updatetime.
-		timefile<<m_currentTime<<"\n";
+		timefile<<updatetime<<"\n";
 		timefile.close();
 	}
 }
