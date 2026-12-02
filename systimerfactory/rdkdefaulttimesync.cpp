@@ -289,6 +289,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	if (timefile.is_open())
 	{
 		timefile << updatetime << "\n";
+		timefile.close();
 		if (timefile.fail())
 		{
 			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
@@ -301,7 +302,6 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 					"[%s:%d]:Successfully wrote time %lld to file\n",
 					__FUNCTION__, __LINE__, updatetime);
 		}
-		timefile.close();
 	}
 	else
 	{
