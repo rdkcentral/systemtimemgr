@@ -814,7 +814,7 @@ void SysTimeMgr::setInitialTime()
 	{
 		locTime = i->getTime();
 	}
- //TBD: M_04
+
     // O_NOFOLLOW prevents a pre-planted symlink at /tmp/systimeset from redirecting the write
     int fd = open(filepath.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
     if (fd < 0)
