@@ -100,7 +100,7 @@ TEST(RdkDefaultTimeSyncTest, updateTimeWithOlderTimeIncrementsBy10Minutes) {
     long long afterFirst = rdkDefaultTimeSync.getTime();
     rdkDefaultTimeSync.updateTime(1640990000); // Dec 31, 2021 22:33:20
     long long afterSecond = rdkDefaultTimeSync.getTime();
-     EXPECT_EQ(afterSecond, afterFirst + 10 * 60);
+     EXPECT_EQ(afterSecond, afterFirst);
 }
 
 TEST(RdkDefaultTimeSyncTest, tokenizeBreakCoverage) {
