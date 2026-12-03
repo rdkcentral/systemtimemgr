@@ -55,6 +55,14 @@
 #endif
 using namespace std::chrono;
 
+static void format_local_time(char* buf, size_t size, time_t t)
+{
+	struct tm tmv;
+	if (localtime_r(&t, &tmv) == NULL || strftime(buf, size, "%A %c", &tmv) == 0) {
+		snprintf(buf, size, "Invalid time (%lld)", (long long)t);
+	}
+}
+
 
 SysTimeMgr* SysTimeMgr::pInstance = NULL;
 recursive_mutex SysTimeMgr::g_state_mutex;
@@ -895,8 +903,8 @@ void SysTimeMgr::publishStatus(publishEvent event,string message)
 	time_t monotimeinSec = time(NULL);
 	char timeStr[100] = {0};
 	char monotimeStr[100] = {0};
-	strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&timeinSec));
-	strftime(monotimeStr, sizeof(monotimeStr), "%A %c", localtime(&monotimeinSec));
+	format_local_time(timeStr, sizeof(timeStr), timeinSec);
+	format_local_time(monotimeStr, sizeof(monotimeStr), monotimeinSec);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Published = %ld, Converted Real Time(included in published time): %s, Converted Monotonic Time = %s \n",__FUNCTION__,__LINE__,timeinSec,timeStr,monotimeStr); 
 	snprintf(msg.currentTime, cTIMER_STATUS_MESSAGE_LENGTH, "%s", std::to_string(timeinSec).c_str());   //CID:277715  Buffer not null terminated
 	m_publish->publish(cTIMER_STATUS_UPDATE,&msg);
@@ -959,8 +967,8 @@ void SysTimeMgr::getTimeStatus(TimerMsg* pMsg)
 	time_t monotimeinSec = time(NULL);
 	char timeStr[100] = {0};
 	char monotimeStr[100] = {0};
-	strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&timeinSec));
-	strftime(monotimeStr, sizeof(monotimeStr), "%A %c", localtime(&monotimeinSec));
+	format_local_time(timeStr, sizeof(timeStr), timeinSec);
+	format_local_time(monotimeStr, sizeof(monotimeStr), monotimeinSec);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Returning for Query = %ld, Converted Real Time(included in TimeMsg): %s, Converted Monotonic Time = %s \n",__FUNCTION__,__LINE__,timeinSec,timeStr,monotimeStr); 
 	snprintf(pMsg->currentTime, cTIMER_STATUS_MESSAGE_LENGTH, "%s", std::to_string(timeinSec).c_str());   //CID:277708 Buffer not null terminated
 }

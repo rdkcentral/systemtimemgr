@@ -19,6 +19,8 @@
 #include "irdklog.h"
 #include <string.h>
 #include <chrono>
+#include <climits>
+#include <cerrno>
 #ifdef T2_EVENT_ENABLED
 #include <telemetry_busmessage_sender.h>
 #endif
@@ -39,6 +41,38 @@ void t2ValNotify( char *marker, char *val )
     t2_event_s(marker, val);
 }
 #endif
+
+static bool safe_strftime(char* buf, size_t bufsize, long long time_val) {
+    time_t safe_time = static_cast<time_t>(time_val);
+
+    if (static_cast<long long>(safe_time) != time_val) {
+        snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:time_t conversion failed for time_val=%lld\n",
+                __FUNCTION__, __LINE__, time_val);
+        return false;
+    }
+
+    struct tm tm_result {};
+
+    if (localtime_r(&safe_time, &tm_result) == nullptr) {
+        snprintf(buf, bufsize, "Invalid time (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:localtime_r() failed for time_val=%lld (errno=%d)\n",
+                __FUNCTION__, __LINE__, time_val, errno);
+        return false;
+    }
+
+    if (strftime(buf, bufsize, "%A %c", &tm_result) == 0) {
+        snprintf(buf, bufsize, "Format error (%lld)", time_val);
+        RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+                "[%s:%d]:strftime() failed for time_val=%lld\n",
+                __FUNCTION__, __LINE__, time_val);
+        return false;
+    }
+
+    return true;
+}
 
 using namespace std::chrono;
 map<string, string> RdkDefaultTimeSync::tokenize(string const& s,string token)
@@ -100,21 +134,26 @@ long long RdkDefaultTimeSync::getTime()
 	//5. else return clock time.
 	//6. update Current Time with what we are returning.        
 
-
-	long long clock_time = 0,ver_time = 0;
+	long long clock_time = 0, ver_time = 0;
 	fstream myfile(m_path.c_str(), std::ios_base::in);
 	if (myfile.is_open())
 	{
-		myfile>>clock_time; 
+		if (!(myfile >> clock_time))
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]:Failed to read clock_time from file\n",
+					__FUNCTION__, __LINE__);
+			clock_time = 0;
+		}
 	}
-
- 
+	
 	ver_time = buildtime();
-	if (clock_time > ver_time)
+
+	char timeStr[100] = {0};
+
+	if (clock_time > ver_time &&
+		safe_strftime(timeStr, sizeof(timeStr), clock_time))
 	{
-		char timeStr[100] = {0};
-		time_t safe_clock_time = static_cast<time_t>(clock_time); // Explicit conversion to time_t
-                strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&safe_clock_time)); // Pass time_t pointer
 		RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning Last Known Good Time, time = %s \n",__FUNCTION__,__LINE__,timeStr);
 		#ifdef T2_EVENT_ENABLED
 		t2ValNotify((char *) "SYST_INFO_SYSLKG_split",timeStr);
@@ -122,10 +161,10 @@ long long RdkDefaultTimeSync::getTime()
 		m_currentTime = clock_time;
 		return clock_time;
 	}
+	// Invalid or unformattable stored time: use build time
 	m_currentTime = ver_time;
-	char timeStr[100] = {0};
-	time_t safe_ver_time = static_cast<time_t>(ver_time); // Explicit conversion to time_t
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&safe_ver_time)); // Pass time_t pointer
+	memset(timeStr, 0, sizeof(timeStr));
+	safe_strftime(timeStr, sizeof(timeStr), ver_time);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning build time, Time = %s\n",__FUNCTION__,__LINE__,timeStr);
 	#ifdef T2_EVENT_ENABLED
         t2CountNotify("SYST_INFO_SYSBUILD",1);
@@ -142,22 +181,34 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 
 	long long updatetime = locTime;
 	char timeStr[100] = {0};
-	time_t localTime = static_cast<time_t>(locTime);
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&localTime));
-	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
+	
+	// Log the input time
+	if (!safe_strftime(timeStr, sizeof(timeStr), locTime))
+	{
+		RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
+				"[%s:%d]:Failed to format input time %lld\n",
+				__FUNCTION__, __LINE__, locTime);
+	}
+	else
+	{
+		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
+				"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld\n",
+				__FUNCTION__, __LINE__, timeStr, locTime);
+	}
+
 	if (updatetime == 0)
 	{
 		//Since Time is not secure yet, try to see if we can set the current time.
 		updatetime = static_cast<long long>(time(NULL));
 		struct timespec ts;
-		if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+		if (clock_gettime(CLOCK_REALTIME, &ts) == 0)
+		{
 			auto duration = seconds{ts.tv_sec} + nanoseconds{ts.tv_nsec};
 			updatetime = static_cast<long long>(system_clock::to_time_t(time_point<system_clock, seconds>(duration_cast<seconds>(duration))));
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]: Clock_gettime Call succeeded with REAL time.\n",__FUNCTION__,__LINE__);
-		}
-
+	   }
 	}
-
+	// Validate and update m_currentTime with safety checks
 	if (updatetime >= m_currentTime)
 	{
 		//Time can be advanced since time is greater than previous time.
@@ -166,18 +217,49 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	else
 	{
 		//Increment by 10 minutes.
-		m_currentTime += 10*60;
+		if (m_currentTime <= LLONG_MAX - 10*60)
+		{
+			m_currentTime += 10*60;
+		}
+		else
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]: Time increment would overflow\n",
+					__FUNCTION__, __LINE__);
+		}
 	}
 
-	memset(timeStr,0,sizeof(timeStr));
-	time_t currentTime = static_cast<time_t>(m_currentTime);
-        strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&currentTime));
-	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time in file. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,m_currentTime);
+	memset(timeStr, 0, sizeof(timeStr));
+	if (!safe_strftime(timeStr, sizeof(timeStr), m_currentTime))
+	{
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"[%s:%d]:Failed to format time for file update. m_currentTime=%lld\n",
+				__FUNCTION__, __LINE__, m_currentTime);
+		// Still attempt to write the numeric value
+	}
+	else
+	{
+		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
+				"[%s:%d]:Updating Time in file. Converted Time: %s, Actual value: %lld\n",
+				__FUNCTION__, __LINE__, timeStr, m_currentTime);
+	}
 
 	ofstream timefile(m_path.c_str(),ios::out);
 	if (timefile.is_open())
 	{
 		timefile<<updatetime<<"\n";
 		timefile.close();
+		if (timefile.fail())
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]:Failed to write time to %s\n",
+					__FUNCTION__, __LINE__, m_path.c_str());
+		}
+	}
+	else
+	{
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"[%s:%d]:Failed to open %s for writing\n",
+				__FUNCTION__, __LINE__, m_path.c_str());
 	}
 }
