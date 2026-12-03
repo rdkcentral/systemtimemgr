@@ -148,15 +148,6 @@ long long RdkDefaultTimeSync::getTime()
 	
 	ver_time = buildtime();
 
-	// Reject negative or implausible (> build + 100 years) persisted values
-	if (clock_time < 0 || clock_time > ver_time + 100LL * 365 * 24 * 3600)
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Ignoring out-of-range clock_time=%lld\n",
-				__FUNCTION__, __LINE__, clock_time);
-		clock_time = 0;
-	}
-
 	if (clock_time > ver_time)
 	{
 		char timeStr[100] = {0};
@@ -215,13 +206,6 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	   }
 	}
 	// Validate and update m_currentTime with safety checks
-	if (updatetime < 0)
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Rejecting negative time %lld\n",
-				__FUNCTION__, __LINE__, updatetime);
-		return;
-	}
 	if (updatetime >= m_currentTime)
 	{
 		//Time can be advanced since time is greater than previous time.
