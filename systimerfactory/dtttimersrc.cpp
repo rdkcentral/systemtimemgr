@@ -96,7 +96,17 @@ long long DttTimeSrc::getTimeSec()
                 RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Malformed getBroadcastTimeInfo reply (info.timeUtc). \n",__FUNCTION__,__LINE__);
              }
              else {
-                long long timeUtc = stoll(infoNode["timeUtc"].asString());
+	            // Accept only a positive decimal timestamp; stoll alone would parse "12abc" as 12.
+                const string timeUtcValue = infoNode["timeUtc"].asString();
+                if (timeUtcValue.empty() || timeUtcValue.find_first_not_of("0123456789") != string::npos) {
+                   RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Invalid DTT timeUtc value. \n",__FUNCTION__,__LINE__);
+                   return 0;
+                }
+                const long long timeUtc = stoll(timeUtcValue);
+                if (timeUtc <= 0) {
+                   RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:DTT returned a non-positive timeUtc. \n",__FUNCTION__,__LINE__);
+                   return 0;
+                }
                 notifypathAvailable(m_path);
                 return timeUtc;
              }
