@@ -148,6 +148,15 @@ long long RdkDefaultTimeSync::getTime()
 	
 	ver_time = buildtime();
 
+	// Reject negative or implausible (> build + 100 years) persisted values
+	if (clock_time < 0 || clock_time > ver_time + 100LL * 365 * 24 * 3600)
+	{
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"[%s:%d]:Ignoring out-of-range clock_time=%lld\n",
+				__FUNCTION__, __LINE__, clock_time);
+		clock_time = 0;
+	}
+
 	if (clock_time > ver_time)
 	{
 		char timeStr[100] = {0};
@@ -206,6 +215,13 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	   }
 	}
 	// Validate and update m_currentTime with safety checks
+	if (updatetime < 0)
+	{
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"[%s:%d]:Rejecting negative time %lld\n",
+				__FUNCTION__, __LINE__, updatetime);
+		return;
+	}
 	if (updatetime >= m_currentTime)
 	{
 		//Time can be advanced since time is greater than previous time.
@@ -214,7 +230,10 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	else
 	{
 		//Increment by 10 minutes.
-		m_currentTime += 10*60;
+		if (m_currentTime <= LLONG_MAX - 10*60)
+		{
+			m_currentTime += 10*60;
+		}
 	}
 
 	memset(timeStr, 0, sizeof(timeStr));
@@ -237,6 +256,17 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	{
 		timefile<<updatetime<<"\n";
 		timefile.close();
-		
+		if (timefile.fail())
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]:Failed to write time to %s\n",
+					__FUNCTION__, __LINE__, m_path.c_str());
+		}
+	}
+	else
+	{
+		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+				"[%s:%d]:Failed to open %s for writing\n",
+				__FUNCTION__, __LINE__, m_path.c_str());
 	}
 }
