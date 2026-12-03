@@ -148,10 +148,11 @@ long long RdkDefaultTimeSync::getTime()
 	
 	ver_time = buildtime();
 
-	if (clock_time > ver_time)
+	char timeStr[100] = {0};
+
+	if (clock_time > ver_time &&
+		safe_strftime(timeStr, sizeof(timeStr), clock_time))
 	{
-		char timeStr[100] = {0};
-		safe_strftime(timeStr, sizeof(timeStr), clock_time);
 		RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning Last Known Good Time, time = %s \n",__FUNCTION__,__LINE__,timeStr);
 		#ifdef T2_EVENT_ENABLED
 		t2ValNotify((char *) "SYST_INFO_SYSLKG_split",timeStr);
@@ -159,8 +160,9 @@ long long RdkDefaultTimeSync::getTime()
 		m_currentTime = clock_time;
 		return clock_time;
 	}
+	// Invalid or unformattable stored time: use build time
 	m_currentTime = ver_time;
-	char timeStr[100] = {0};
+	memset(timeStr, 0, sizeof(timeStr));
 	safe_strftime(timeStr, sizeof(timeStr), ver_time);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning build time, Time = %s\n",__FUNCTION__,__LINE__,timeStr);
 	#ifdef T2_EVENT_ENABLED
@@ -217,6 +219,12 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 		if (m_currentTime <= LLONG_MAX - 10*60)
 		{
 			m_currentTime += 10*60;
+		}
+		else
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]: Time increment would overflow\n",
+					__FUNCTION__, __LINE__);
 		}
 	}
 
