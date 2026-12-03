@@ -145,13 +145,7 @@ long long RdkDefaultTimeSync::getTime()
 			clock_time = 0;
 		}
 	}
-	else
-	{
-		RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-				"[%s:%d]:Clock file not found at %s\n",
-				__FUNCTION__, __LINE__, m_path.c_str());
-	}
-
+	
 	ver_time = buildtime();
 
 	if (clock_time > ver_time)
@@ -208,18 +202,9 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 		{
 			auto duration = seconds{ts.tv_sec} + nanoseconds{ts.tv_nsec};
 			updatetime = static_cast<long long>(system_clock::to_time_t(time_point<system_clock, seconds>(duration_cast<seconds>(duration))));
-			RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-					"[%s:%d]:Clock_gettime succeeded, using CLOCK_REALTIME\n",
-					__FUNCTION__, __LINE__);
-		}
-		else
-		{
-			RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
-					"[%s:%d]:Clock_gettime failed, using time()\n",
-					__FUNCTION__, __LINE__);
-		}
+			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]: Clock_gettime Call succeeded with REAL time.\n",__FUNCTION__,__LINE__);
+	   }
 	}
-
 	// Validate and update m_currentTime with safety checks
 	if (updatetime >= m_currentTime)
 	{
@@ -247,28 +232,11 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 				__FUNCTION__, __LINE__, timeStr, m_currentTime);
 	}
 
-	ofstream timefile(m_path.c_str(), ios::out);
+	ofstream timefile(m_path.c_str(),ios::out);
 	if (timefile.is_open())
 	{
-		timefile << updatetime << "\n";
+		timefile<<updatetime<<"\n";
 		timefile.close();
-		if (timefile.fail())
-		{
-			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]:Failed to write time to file at %s\n",
-					__FUNCTION__, __LINE__, m_path.c_str());
-		}
-		else
-		{
-			RDK_LOG(RDK_LOG_DEBUG, LOG_SYSTIME,
-					"[%s:%d]:Successfully wrote time %lld to file\n",
-					__FUNCTION__, __LINE__, updatetime);
-		}
-	}
-	else
-	{
-		RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-				"[%s:%d]:Failed to open file for writing at %s\n",
-				__FUNCTION__, __LINE__, m_path.c_str());
+		
 	}
 }
