@@ -20,6 +20,7 @@
 #include <string.h>
 #include <chrono>
 #include <climits>
+#include <cerrno>
 #ifdef T2_EVENT_ENABLED
 #include <telemetry_busmessage_sender.h>
 #endif
