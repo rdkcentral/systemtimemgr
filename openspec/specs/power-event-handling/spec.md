@@ -82,7 +82,7 @@ When the system wakes from deep sleep, SystemTimeManager MUST reset its state, r
 - **AND** `chronyd.service` is active
 - **THEN** `chronyctl_burst(NULL, NULL, 4, 6)` is called
 - **AND** `chronyctl_waitsync(20, 1)` is called (best-effort)
-- **AND** `chronyctl_makestep()` is called (best-effort)
+- **AND** `chronyctl_makestep()` is called only if `chronyctl_waitsync()` succeeds
 
 ---
 
