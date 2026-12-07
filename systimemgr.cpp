@@ -48,6 +48,7 @@
 #include "systimerfactory/networkstatussrc.h"
 #include <sys/timex.h>
 #include <fcntl.h>
+#include <pwd.h>
 
 
 #ifdef T2_EVENT_ENABLED
@@ -505,23 +506,30 @@ void SysTimeMgr::runTimer()
 	}
 }
 
-// UIDs allowed to own marker files. Add entries here if other users need to create markers.
-static const std::vector<uid_t> g_trustedMarkerUids = { 0 /* root */ };
+// Users allowed to own marker files. Add entries here if other users need to create markers.
+static const std::vector<std::string> g_trustedMarkerUsers = { "root", "systemd-timesync" };
 
 static bool isTrustedMarker(const string& path)
 {
-	struct stat st;
-	if (lstat(path.c_str(), &st) != 0)
-	{
-		return false;
-	}
-	if (!S_ISREG(st.st_mode))
-	{
-		return false;
-	}
-	return std::find(g_trustedMarkerUids.begin(), g_trustedMarkerUids.end(), st.st_uid) != g_trustedMarkerUids.end();
+    struct stat st;
+    if (lstat(path.c_str(), &st) != 0)
+    {
+        return false;
+    }
+    if (!S_ISREG(st.st_mode))
+    {
+        return false;
+    }
+    for (const auto& user : g_trustedMarkerUsers)
+    {
+        struct passwd* pw = getpwnam(user.c_str());
+        if (pw != NULL && pw->pw_uid == st.st_uid)
+        {
+            return true;
+        }
+    }
+    return false;
 }
-
 void SysTimeMgr::runPathMonitor()
 {
 
@@ -823,16 +831,17 @@ void SysTimeMgr::setInitialTime()
 		locTime = i->getTime();
 	}
 
-	ofstream ofs(filepath);
-        if (!ofs) 
-	{
-		RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to create file(%s)\n",__FUNCTION__,__LINE__,filepath.c_str());
-        }
-	else 
-	{
-        	ofs.close();
-        	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Successfully created file (%s) to trigger systime-set target\n",__FUNCTION__,__LINE__,filepath.c_str());
-	}
+    // O_NOFOLLOW prevents a pre-planted symlink at /tmp/systimeset from redirecting the write
+    int fd = open(filepath.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
+    if (fd < 0)
+    {
+        RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Failed to create file(%s): %s\n",__FUNCTION__,__LINE__,filepath.c_str(),strerror(errno));
+    }
+    else
+    {
+        close(fd);
+        RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Successfully created file (%s) to trigger systime-set target\n",__FUNCTION__,__LINE__,filepath.c_str());
+    }
 	if (locTime == 0)
 	{
 		RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Returning from Setting initial time since localtime returned from timersync is zero \n",__FUNCTION__,__LINE__);
@@ -885,6 +894,7 @@ void SysTimeMgr::setInitialTime()
 void SysTimeMgr::publishStatus(publishEvent event,string message)
 {
 	TimerMsg msg;
+	memset(&msg, 0, sizeof(msg));
 	msg.event = event;
 	msg.quality = m_timequality;
         memset(msg.message,'\0',cTIMER_STATUS_MESSAGE_LENGTH);
@@ -925,6 +935,7 @@ int SysTimeMgr::getTimeStatus(void* args)
 void SysTimeMgr::getTimeStatus(TimerMsg* pMsg)
 {
 	std::lock_guard<std::recursive_mutex> guard(g_state_mutex);
+	memset(pMsg, 0, sizeof(*pMsg));
 	pMsg->quality = m_timequality;
 	memset(pMsg->message,'\0',cTIMER_STATUS_MESSAGE_LENGTH);
 	string populatedString;
