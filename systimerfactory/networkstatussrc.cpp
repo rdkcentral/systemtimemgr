@@ -86,10 +86,6 @@ struct NetworkSharedState {
     std::mutex             mutex;
     std::condition_variable cv;
     bool                   stopProcessing = false;
-    std::chrono::steady_clock::time_point lastProcessedTime;
-    std::chrono::steady_clock::time_point lastTransitionTime;
-    static constexpr int RATE_LIMIT_MS = 60000;   // 60 second rate limit
-    static constexpr int DEBOUNCE_MS = 5000;      // 5 second debounce
 };
 
 static NetworkSharedState& sharedState()
@@ -113,22 +109,6 @@ NetworkStatusSrc::NetworkStatusSrc()
  * Runs all chrony sync commands away from Thunder's I/O thread. */
 static void processInternetOnline()
 {
-   auto now = std::chrono::steady_clock::now();
-   
-   // Rate-limiting: enforce minimum 60s between invocations
-   auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-       now - sharedState().lastProcessedTime).count();
-   
-   if (sharedState().lastProcessedTime.time_since_epoch().count() != 0 && 
-       elapsedMs < sharedState().RATE_LIMIT_MS) {
-       RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
-               "[%s:%d]: Event throttled; %lldms < %dms rate limit\n",
-               __FUNCTION__, __LINE__, elapsedMs, sharedState().RATE_LIMIT_MS);
-       return;
-   }
-   
-   sharedState().lastProcessedTime = now;
-   
    RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]: CHRONY: Processing internet fully_connected event\n",
            __FUNCTION__,__LINE__);
 
@@ -324,22 +304,6 @@ void handle_internetStatusChange(const JsonObject& params)
                 __FUNCTION__, __LINE__, normalizedStatus.c_str(), prev.c_str());
         return;
     }
-
-    // Debounce rapid down->up transitions within 5s
-    auto now = std::chrono::steady_clock::now();
-    if (sharedState().lastTransitionTime.time_since_epoch().count() != 0) {
-        auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-            now - sharedState().lastTransitionTime).count();
-        
-        if (elapsedMs < sharedState().DEBOUNCE_MS) {
-            RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
-                    "[%s:%d]: Transition debounced; %lldms < %dms debounce window\n",
-                    __FUNCTION__, __LINE__, elapsedMs, sharedState().DEBOUNCE_MS);
-            return;
-        }
-    }
-    
-    sharedState().lastTransitionTime = now;
 
     RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
             "[%s:%d]: CHRONY: Internet status changed to fully_connected — signalling processing thread\n",
