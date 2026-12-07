@@ -455,30 +455,6 @@ TEST_F(SysTimeMgrTest, DeepSleepOffCoversPoorCase) {
     mgr->deepsleepoff();
 }
 
-TEST_F(SysTimeMgrTest, DeepSleepOffSkipsMakestepWhenWaitsyncFails) {
-    VSecureSystemMock systemMock;
-    ChronyCtlMock chronyMock;
-    globalVSecureSystemMock = &systemMock;
-    globalChronyCtlMock = &chronyMock;
-
-    EXPECT_CALL(systemMock, call(_, _))
-        .WillOnce(Return(1))
-        .WillOnce(Return(0));
-    EXPECT_CALL(chronyMock, chronyctl_burst(nullptr, nullptr, 4, 6))
-        .WillOnce(Return(CHRONYCTL_SUCCESS));
-    EXPECT_CALL(chronyMock, chronyctl_waitsync(20, 1))
-        .WillOnce(Return(CHRONYCTL_ERROR_EXEC));
-    EXPECT_CALL(chronyMock, chronyctl_makestep()).Times(0);
-    EXPECT_CALL(chronyMock, chronyctl_strerror(CHRONYCTL_ERROR_EXEC))
-        .WillOnce(Return("waitsync failed"));
-
-    mgr->m_timequality = eTIMEQUALILTY_POOR;
-    mgr->deepsleepoff();
-
-    globalVSecureSystemMock = nullptr;
-    globalChronyCtlMock = nullptr;
-}
-
 TEST_F(SysTimeMgrTest, DeepSleepOnLogs) {
     mgr->deepsleepon(); 
 }

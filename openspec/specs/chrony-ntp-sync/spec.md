@@ -187,10 +187,9 @@ When `deepsleepoff()` runs and `chronyd.service` is active (Chrony mode), `chron
 - **AND** `chronyd.service` IS active
 - **THEN** `chronyctl_burst(NULL, NULL, 4, 6)` is called
 - **AND** `chronyctl_waitsync(20, 1)` is called (up to 20 s)
-- **AND** `chronyctl_makestep()` is called only if `waitsync` succeeds
-- **AND** a failed `waitsync` is logged and leaves the clock unchanged
+- **AND** `chronyctl_makestep()` is called regardless of `waitsync` result (best-effort after sleep)
 
-> In both `deepsleepoff()` and `processInternetOnline()` (Scenario D), `makestep` is skipped when `waitsync` fails.
+> **Behavioral difference from network-event path**: In `deepsleepoff()`, `chronyctl_makestep()` is always attempted even if `waitsync` fails. In `processInternetOnline()` (Scenario D), `makestep` is skipped on `waitsync` timeout.
 
 ---
 
