@@ -38,7 +38,7 @@ extern "C"
 
 using namespace std;
 
-static bool safe_strftime(char* buf, size_t bufsize, long long time_val)
+static bool safe_tee_strftime(char* buf, size_t bufsize, long long time_val)
 {
 	time_t safe_time = static_cast<time_t>(time_val);
 
@@ -75,7 +75,7 @@ class TeeTimeSync: public ITimeSync
 		~TeeTimeSync(){}
 		void  updateTime(long long locTime) {
 			char timeStr[100] = {0};
-			safe_strftime(timeStr, sizeof(timeStr), locTime);
+			safe_tee_strftime(timeStr, sizeof(timeStr), locTime);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 #ifdef ENABLE_IARM
 			IARM_Bus_MFRLib_SecureTime_Param param = (IARM_Bus_MFRLib_SecureTime_Param)locTime;
@@ -124,7 +124,7 @@ class TeeTimeSync: public ITimeSync
 			}
 #endif //ENABLE_IARM
 			char timeStr[100] = {0};
-			safe_strftime(timeStr, sizeof(timeStr), ret);
+			safe_tee_strftime(timeStr, sizeof(timeStr), ret);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Returning = %lld, Converted Current Time in TEE: %s \n",__FUNCTION__,__LINE__,ret,timeStr);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Returning Last Known Good Time, time = %s \n",__FUNCTION__,__LINE__,timeStr);
 			return ret;
