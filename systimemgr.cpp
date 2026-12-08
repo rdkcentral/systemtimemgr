@@ -409,7 +409,7 @@ void SysTimeMgr::runNTPSyncMonitor()
          * symlink/hardlink attacks when running with elevated privileges. */
         {
             int fd = open("/tmp/clock-event",
-                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0644);
+                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0644);
             if (fd >= 0)
                 close(fd);
             else
@@ -419,10 +419,12 @@ void SysTimeMgr::runNTPSyncMonitor()
         }
 
         /* Write NTP sync status to /tmp/ntp_status — O_NOFOLLOW|O_CLOEXEC
-         * guards against symlink attacks; write() return value is checked. */
+         * guards against symlink attacks; write() return value is checked.
+		 * O_NONBLOCK makes a planted FIFO fail with ENXIO instead of hanging. 
+		 */
         {
             int fd = open("/tmp/ntp_status",
-                          O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
+                          O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0644);
             if (fd >= 0)
             {
                 const char* status = "Synchronized\n";
