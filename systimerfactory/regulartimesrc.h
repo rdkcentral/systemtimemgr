@@ -44,7 +44,7 @@ class RegularTimeSrc : public ITimeSrc
                         }
 
                         struct stat st;
-                        if (fstat(fd, &st) >= 0) {
+                         if (fstat(fd, &st) >= 0 && S_ISREG(st.st_mode) && st.st_uid == 0) {
                            ret = st.st_mtim.tv_sec;
                         }
 
