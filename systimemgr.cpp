@@ -384,10 +384,10 @@ void SysTimeMgr::runNTPSyncMonitor()
         /* Create /tmp/systimemgr/ntp and update its timestamps via futimens()
          * so that the inotify IN_ATTRIB event fires and the path monitor thread
          * reliably dispatches eSYSMGR_EVENT_NTP_AVAILABLE into the state machine.
-         * O_NOFOLLOW|O_CLOEXEC guard against symlink attacks. */
+         * O_NOFOLLOW|O_CLOEXEC guard against symlink attacks. O_NONBLOCK makes a planted FIFO fail with ENXIO instead of hanging. */
         {
             int fd = open((m_directory + "/ntp").c_str(),
-                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY, 0644);
+                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY | O_NONBLOCK, 0644);
             if (fd >= 0)
             {
                 struct timespec ts[2];
