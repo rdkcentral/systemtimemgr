@@ -3,6 +3,8 @@
 
 
 #include "Client_Mock.h"
+#include <cstdlib>
+#include <iterator>
 
 #define _IRDKLOG_H_
 #define RDK_LOG(level, module, format, ...) printf("[%s:%s]" format, #level, #module, __VA_ARGS__)
@@ -64,6 +66,58 @@ TEST(TimerFactoryMockTest, CreateInvalidTimeSrcReturnsNullptr) {
 TEST(TimerFactoryMockTest, CreateTestTimeSync) {
     ITimeSync* sync = createTimeSync("test", "arg");
     ASSERT_CAST_AND_DELETE(sync, TestTimeSync);
+}
+
+class TestTimeSyncPathTest : public testing::Test {
+protected:
+    string directory;
+
+    void SetUp() override {
+        char pattern[] = "/tmp/testtimesync-XXXXXX";
+        char* path = mkdtemp(pattern);
+        ASSERT_NE(path, nullptr);
+        directory = path;
+        ASSERT_EQ(mkdir((directory + "/subdir").c_str(), 0700), 0);
+        ofstream file(directory + "/outside");
+        file << "unchanged\n";
+        ASSERT_TRUE(file.good());
+    }
+
+    void TearDown() override {
+        if (directory.empty())
+            return;
+        unlink((directory + "/subdir/clock.txt").c_str());
+        unlink((directory + "/link").c_str());
+        unlink((directory + "/outside").c_str());
+        rmdir((directory + "/subdir").c_str());
+        rmdir(directory.c_str());
+    }
+
+    string contents(const string& path) {
+        ifstream file(path);
+        return string(istreambuf_iterator<char>(file), istreambuf_iterator<char>());
+    }
+};
+
+TEST_F(TestTimeSyncPathTest, WritesNestedRegularFile) {
+    TestTimeSync sync(directory + "/subdir/clock.txt");
+    sync.updateTime(1234567890);
+    EXPECT_EQ(contents(directory + "/subdir/clock.txt"), "1234567890\n");
+}
+
+TEST_F(TestTimeSyncPathTest, RejectsIntermediateSymlink) {
+    ASSERT_EQ(symlink(directory.c_str(), (directory + "/link").c_str()), 0);
+    TestTimeSync sync(directory + "/link/outside");
+    sync.updateTime(42);
+    EXPECT_EQ(contents(directory + "/outside"), "unchanged\n");
+}
+
+TEST_F(TestTimeSyncPathTest, RejectsFinalSymlink) {
+    ASSERT_EQ(symlink((directory + "/outside").c_str(),
+        (directory + "/subdir/clock.txt").c_str()), 0);
+    TestTimeSync sync(directory + "/subdir/clock.txt");
+    sync.updateTime(42);
+    EXPECT_EQ(contents(directory + "/outside"), "unchanged\n");
 }
 
 TEST(TimerFactoryMockTest, CreateRdkDefaultTimeSync) {
