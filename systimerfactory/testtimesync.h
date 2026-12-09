@@ -22,8 +22,6 @@
 #include "itimesrc.h"
 #include <fcntl.h>
 #include <fstream>
-#include <cerrno>
-#include <sys/stat.h>
 #include "irdklog.h"
 
 using namespace std;
@@ -31,85 +29,17 @@ class TestTimeSync: public ITimeSync
 {
 	private:
 		string m_path;
-		int openWriteTarget() {
-			if (m_path.empty() || m_path[0] != '/') {
-				errno = EINVAL;
-				return -1;
-			}
-
-			int dirfd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-			if (dirfd < 0)
-				return -1;
-
-			size_t start = 1;
-			for (;;) {
-				size_t end = m_path.find('/', start);
-				string component = m_path.substr(start,
-					end == string::npos ? end : end - start);
-				if (component.empty() || component == "." || component == "..") {
-					close(dirfd);
-					errno = EINVAL;
-					return -1;
-				}
-
-				int flags = end == string::npos
-					? O_WRONLY | O_CREAT | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC
-					: O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
-				int fd = openat(dirfd, component.c_str(), flags, 0600);
-				int openError = errno;
-				close(dirfd);
-				if (fd < 0) {
-					errno = openError;
-					return -1;
-				}
-				if (end == string::npos)
-					return fd;
-
-				dirfd = fd;
-				start = end + 1;
-			}
-		}
 	public: 
 		TestTimeSync(string path):ITimeSync(),m_path(std::move(path)) {}
 		~TestTimeSync(){}
 		void  updateTime(long long locTime) {
 			RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Updating time \n",__FUNCTION__,__LINE__);
-			int fd = openWriteTarget();
-			if (fd < 0) {
-				RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Cannot safely open %s: errno=%d\n",
-					__FUNCTION__,__LINE__,m_path.c_str(),errno);
-				return;
+			ofstream timefile(m_path.c_str(),ios::out);
+			if (timefile.is_open())
+			{
+				timefile<<locTime<<"\n";
+				timefile.close();
 			}
-
-			struct stat st;
-			if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-				RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Rejecting unsafe time-sync target %s\n",
-					__FUNCTION__,__LINE__,m_path.c_str());
-				close(fd);
-				return;
-			}
-
-			string value = to_string(locTime) + "\n";
-			if (ftruncate(fd, 0) != 0) {
-				RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Cannot truncate %s: errno=%d\n",
-					__FUNCTION__,__LINE__,m_path.c_str(),errno);
-				close(fd);
-				return;
-			}
-
-			size_t offset = 0;
-			while (offset < value.size()) {
-				ssize_t written = write(fd, value.data() + offset, value.size() - offset);
-				if (written < 0 && errno == EINTR)
-					continue;
-				if (written <= 0) {
-					RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Cannot write %s: errno=%d\n",
-						__FUNCTION__,__LINE__,m_path.c_str(),written < 0 ? errno : EIO);
-					break;
-				}
-				offset += static_cast<size_t>(written);
-			}
-			close(fd);
 		}
 
 		long long getTime() {
