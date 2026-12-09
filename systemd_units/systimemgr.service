@@ -23,8 +23,9 @@ After = mfrmgr.service wpeframework-powermanager.service
 
 [Service]
 EnvironmentFile=/etc/device.properties
-ExecStartPre=/bin/sh -c '/bin/mkdir -p /tmp/systimemgr'
-ExecStartPre=/bin/sh -c '/bin/chmod -R 777 /tmp/systimemgr'
+RuntimeDirectory=systimemgr
+RuntimeDirectoryMode=0755
+UMask=0022
 ExecStart=/usr/bin/sysTimeMgr
 ExecStop=/bin/kill -15 $MAINPID
 TimeoutStartSec=30s

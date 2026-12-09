@@ -17,7 +17,7 @@
 # limitations under the License.
 ##########################################################################
 
-Feature: Ensures /tmp/systimemgr/drm file is available.
+Feature: Ensures /run/systimemgr/drm file is available.
 
   Scenario: Ensures SystemTimeManager Initialization
     Given the SystemTimeManager is not already running
@@ -34,10 +34,10 @@ Feature: Ensures /tmp/systimemgr/drm file is available.
     When the SystemTimeManager binary is invoked
     Then the SystemTimeManager LogFile should get generated
 
-  Scenario: Verify That /tmp/systimemgr/drm file is created/modified.
+  Scenario: Verify That /run/systimemgr/drm file is created/modified.
     Given the SystemTimeManager is running
     When the Secure Time is available
-    Then the SystemTimeManager should create/modify the /tmp/systimemgr/drm file.
+    Then the SystemTimeManager should create/modify the /run/systimemgr/drm file.
 
   Scenario: Verify the Event should be eSYSMGR_EVENT_SECURE_TIME_AVAILABLE.
      Given the SystimeTimeManager is running

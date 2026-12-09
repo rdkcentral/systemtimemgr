@@ -37,14 +37,16 @@ class RegularTimeSrc : public ITimeSrc
 		bool isreference() { return false;}
 		long long getTimeSec(){
 			long long ret = 0;
-			int fd = open(m_path.c_str(), O_RDWR |O_NOFOLLOW|O_CLOEXEC, 0644);
+			int fd = open(m_path.c_str(), O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
                         if (fd < 0) {
-                            // Handle error case (you may want to log this or throw an exception)
-                            return ret; // Return early with the default value of ret
+                            return ret;
                         }
 
+                        /* Trust the mtime only if the file is a regular file owned by the daemon's
+                           user and not writable by group/others (blocks attacker-set timestamps) */
                         struct stat st;
-                         if (fstat(fd, &st) >= 0 && S_ISREG(st.st_mode) && st.st_uid == 0) {
+                        if (fstat(fd, &st) >= 0 && S_ISREG(st.st_mode) &&
+                            st.st_uid == geteuid() && !(st.st_mode & (S_IWGRP | S_IWOTH))) {
                            ret = st.st_mtim.tv_sec;
                         }
 

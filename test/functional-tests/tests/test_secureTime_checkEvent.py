@@ -29,7 +29,7 @@ def test_check_systimemgr_log_file():
     assert check_file_exists(log_file_path), f"Log File '{log_file_path}' does not exist."
 
 def test_time_quality():
-    NOTIFY_PATH = "File Name /tmp/systimemgr/drm, opened for writing"
+    NOTIFY_PATH = "File Name /run/systimemgr/drm, opened for writing"
     assert NOTIFY_PATH in grep_sysTimeMgrlogs(NOTIFY_PATH)
 
 def test_Event_check():

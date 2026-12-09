@@ -28,7 +28,7 @@ ln -s /usr/local/bin/journalctl /usr/bin/journalctl
 
 rm -rf /etc/systimemgr.conf
 rm -rf /opt/secure/clock.txt
-rm -rf /tmp/systimemgr
+rm -rf /run/systimemgr
 
 echo "timesrc  ntp /ntp" > /etc/systimemgr.conf
 echo "timesrc dtt /dtt" >> /etc/systimemgr.conf
@@ -36,8 +36,8 @@ echo "timesync rdkdefault /clock_time" >> /etc/systimemgr.conf
 
 echo "$(date +%s)" > /opt/secure/clock.txt
 
-mkdir /tmp/systimemgr/
-touch /tmp/systimemgr/ntp
+mkdir /run/systimemgr/
+touch /run/systimemgr/ntp
 
 rm -rf /opt/logs/systimemgr.log*
 
@@ -57,7 +57,7 @@ echo "timesrc drm /drm" >> /etc/systimemgr.conf
 echo "timesync rdkdefault /clock_time" >> /etc/systimemgr.conf
 
 echo "$(date +%s)" > /opt/secure/clock.txt
-touch /tmp/systimemgr/drm
+touch /run/systimemgr/drm
 
 pytest --json-report --json-report-summary --json-report-file $RESULT_DIR/systimemgr_single_instance.json test/functional-tests/tests/test_systimemgr_single_instance.py
 pytest --json-report --json-report-summary --json-report-file $RESULT_DIR/systimemgr_securetime_Initialisation.json test/functional-tests/tests/test_secureTime_initialisation.py

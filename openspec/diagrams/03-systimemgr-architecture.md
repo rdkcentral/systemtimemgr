@@ -36,13 +36,13 @@ sequenceDiagram
         TimerThread->>MsgProcessingThread: sendMessage(TIMER_EXPIRY)
     end
 
-    Note over PathThread: inotify watches /tmp/systimemgr/<br/>On IN_ATTRIB: ntp / stt / drm / dtt
+    Note over PathThread: inotify watches /run/systimemgr/<br/>On IN_ATTRIB: ntp / stt / drm / dtt
     PathThread->>MsgProcessingThread: sendMessage(NTP_AVAILABLE)
     PathThread->>MsgProcessingThread: sendMessage(SECURE_TIME_AVAILABLE)
     PathThread->>MsgProcessingThread: sendMessage(DTT_TIME_AVAILABLE)
 
-    Note over NtpSyncMonitorThread: Polls adjtimex() every 1 s.<br/>On kernel NTP sync: touches /tmp/systimemgr/ntp<br/>(inotify fires NTP_AVAILABLE),<br/>creates /tmp/clock-event,<br/>writes /tmp/ntp_status = "Synchronized"
-    NtpSyncMonitorThread->>PathThread: (inotify IN_ATTRIB on /tmp/systimemgr/ntp)
+    Note over NtpSyncMonitorThread: Polls adjtimex() every 1 s.<br/>On kernel NTP sync: touches /run/systimemgr/ntp<br/>(inotify fires NTP_AVAILABLE),<br/>creates /tmp/clock-event,<br/>writes /tmp/ntp_status = "Synchronized"
+    NtpSyncMonitorThread->>PathThread: (inotify IN_ATTRIB on /run/systimemgr/ntp)
 
     Note over NwEventSubscribeThread: Subscribes to org.rdk.NetworkManager<br/>onInternetStatusChange via Thunder JSONRPC.<br/>Retries every 1 s until success.
     NwEventSubscribeThread->>NwEventProcessThread: (signals cv on fully_connected)
