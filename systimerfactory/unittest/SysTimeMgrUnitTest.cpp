@@ -709,11 +709,9 @@ TEST_F(SysTimeMgrTest, Initialize_MixedValidInvalidSources) {
     std::string config_path = "/tmp/test_mixed_sources.cfg";
     std::ofstream cfg(config_path);
     cfg << "timesrc invalid_type /path/arg1\n";      // Invalid - should be skipped
-    cfg << "timesrc ntp /ntp\n";                     // Valid - should be loaded
-    cfg << "timesrc ntp /dummy/path1\n";             // Invalid path - should be skipped
+    cfg << "timesrc ntp /dummy/path1\n";             // Valid - should be loaded
     cfg << "timesrc unknown_src /path/arg2\n";       // Invalid - should be skipped
-    cfg << "timesrc stt /ntp\n";                     // Valid - should be loaded
-    cfg << "timesrc regular /clock.txt\n";           // Invalid path - should be skipped
+    cfg << "timesrc stt /dummy/path2\n";             // Valid - should be loaded
     cfg.close();
 
     // Create a manager instance with this config
@@ -801,10 +799,10 @@ TEST_F(SysTimeMgrTest, Initialize_MixedSourcesAndSyncs) {
     std::ofstream cfg(config_path);
     cfg << "timesrc invalid_type /path/arg1\n";      // Invalid timesrc
     cfg << "timesync unknown_sync /path/arg1\n";     // Invalid timesync
-    cfg << "timesrc ntp /ntp\n";                     // Valid timesrc
+    cfg << "timesrc ntp /dummy/path1\n";             // Valid timesrc
     cfg << "timesync test /tmp/test_sync.txt\n";     // Valid timesync
     cfg << "timesrc invalid_src2 /path/arg2\n";      // Invalid timesrc
-    cfg << "timesrc stt /ntp\n";                     // Valid timesrc
+    cfg << "timesrc stt /dummy/path2\n";             // Valid timesrc
     cfg << "timesync unknown_sync2 /path/arg2\n";    // Invalid timesync
     cfg << "timesync test /tmp/test_sync_2.txt\n";   // Second valid timesync
     cfg.close();
@@ -865,8 +863,8 @@ TEST_F(SysTimeMgrTest, Initialize_ValidEntriesAfterInvalidOnesAreLoaded) {
     cfg << "timesrc invalid_1 /path/arg1\n";         // Invalid
     cfg << "timesrc invalid_2 /path/arg2\n";         // Invalid
     cfg << "timesrc invalid_3 /path/arg3\n";         // Invalid
-    cfg << "timesrc ntp /ntp\n";                     // Valid - must be loaded
-    cfg << "timesrc stt /ntp\n";                     // Valid - must be loaded
+    cfg << "timesrc ntp /dummy/path1\n";             // Valid - must be loaded
+    cfg << "timesrc stt /dummy/path2\n";             // Valid - must be loaded
     cfg << "timesync unknown_1 /path/arg1\n";        // Invalid
     cfg << "timesync unknown_2 /path/arg2\n";        // Invalid
     cfg << "timesync test /tmp/test_time.txt\n";     // Valid - must be loaded

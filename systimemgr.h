@@ -95,7 +95,7 @@ private:
 	unsigned long m_timerInterval;
 	qualityOfTime m_timequality;
 
-        const string m_directory = "/run/systimemgr";
+        const string m_directory = "/tmp/systimemgr";
 	
 
         vector<ITimeSrc*> m_timerSrc;

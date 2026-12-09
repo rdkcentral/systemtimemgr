@@ -72,7 +72,7 @@ When Chrony mode is active, `ntpSyncMonitorThrd` runs `runNTPSyncMonitor()`, whi
 
 - **WHEN** `adjtimex()` returns a non-`TIME_ERROR` value with `STA_UNSYNC` clear
 - **THEN** the following are performed in order:
-  1. `/run/systimemgr/ntp` is opened with `O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY` and its timestamps updated via `futimens()` — the `IN_ATTRIB` inotify event fires, the path monitor thread dispatches `eSYSMGR_EVENT_NTP_AVAILABLE` into the state machine
+  1. `/tmp/systimemgr/ntp` is opened with `O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY` and its timestamps updated via `futimens()` — the `IN_ATTRIB` inotify event fires, the path monitor thread dispatches `eSYSMGR_EVENT_NTP_AVAILABLE` into the state machine
   2. `/tmp/clock-event` is created with `O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC` — serves as the "first NTP sync completed this boot" sentinel for `processInternetOnline()`
   3. `/tmp/ntp_status` is written with content `"Synchronized\n"` using `O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC`; the `write()` return value is checked
   4. `chronyctl_get_offset(&offset)` is called; on success the offset is formatted as `"%.3f"` and emitted as T2 telemetry marker `SYST_INFO_NTP_DELTA_split`

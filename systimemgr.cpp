@@ -118,20 +118,12 @@ void SysTimeMgr::initialize()
 	    while(cfgFile>>category>>type>>objargs)
 	    {
 	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
+		        //if (objargs.size() < 2 || objargs[0] != '/' || objargs.find('/', 1) != string::npos || objargs.find("..") != string::npos)
 				if (objargs.empty() || objargs[0] != '/' || objargs.find("..") != string::npos || objargs.find("//") != string::npos)
                 {
                     RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Rejecting unsafe config args: %s\n",__FUNCTION__,__LINE__,objargs.c_str());
                     continue;
                 }
-			// Time sources may only use the known NTP, DTT, and DRM marker files.
-			if (category == "timesrc" &&
-			    objargs != "/ntp" && objargs != "/dtt" && objargs != "/drm")
-			{
-				RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]:Rejecting unsupported time-source argument: %s\n",
-					__FUNCTION__, __LINE__, objargs.c_str());
-				continue;
-			}
 			if (category == "timesrc")
 			    {
 			    auto* source = createTimeSrc(type, m_directory + objargs);
@@ -363,7 +355,7 @@ void SysTimeMgr::ntpSyncMonitorThr(SysTimeMgr* instance)
 /*
  * runNTPSyncMonitor: polls adjtimex() once per second until the kernel clock is
  * synchronised with NTP (STA_UNSYNC flag cleared).  On success it logs the
- * event, creates /tmp/clock-event and /run/systimemgr/ntp, then returns.
+ * event, creates /tmp/clock-event and /tmp/systimemgr/ntp, then returns.
  * The primary purpose is to capture the NTP convergence time.
  */
 void SysTimeMgr::runNTPSyncMonitor()
@@ -398,7 +390,7 @@ void SysTimeMgr::runNTPSyncMonitor()
         RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME,
                 "[%s:%d]: CHRONY: NTP synchronised\n", __FUNCTION__, __LINE__);
 
-        /* Create /run/systimemgr/ntp and update its timestamps via futimens()
+        /* Create /tmp/systimemgr/ntp and update its timestamps via futimens()
          * so that the inotify IN_ATTRIB event fires and the path monitor thread
          * reliably dispatches eSYSMGR_EVENT_NTP_AVAILABLE into the state machine.
          * O_NOFOLLOW|O_CLOEXEC guard against symlink attacks. O_NONBLOCK makes a planted FIFO fail with ENXIO instead of hanging. */

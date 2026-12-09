@@ -73,9 +73,9 @@ stateDiagram-v2
 
 | Event | Trigger source |
 |---|---|
-| `NTPAvailable` | `pathThr` inotify on `/run/systimemgr/ntp` (touched by `ntpSyncMonitorThrd` or NtpTimeSrc plugin) |
-| `DTTAvailable` | `pathThr` inotify on `/run/systimemgr/dtt` |
-| `SecureTimeAvailable` | `pathThr` inotify on `/run/systimemgr/drm` |
+| `NTPAvailable` | `pathThr` inotify on `/tmp/systimemgr/ntp` (touched by `ntpSyncMonitorThrd` or NtpTimeSrc plugin) |
+| `DTTAvailable` | `pathThr` inotify on `/tmp/systimemgr/dtt` |
+| `SecureTimeAvailable` | `pathThr` inotify on `/tmp/systimemgr/drm` |
 | `TimerExpiry` | `timerThr` — fires every 10 minutes |
 
 > **Wiki vs. code discrepancy**: The Confluence state diagram shows a `Running → SecureTimeAcquired` back-transition. That transition does **not** exist in the code's `stateMachine` map and is a documentation artifact. The diagram above reflects the actual implementation.

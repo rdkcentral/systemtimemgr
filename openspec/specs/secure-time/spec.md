@@ -1,20 +1,20 @@
 ## Purpose
 
-Defines how SystemTimeManager detects DRM secure time availability via inotify on `/run/systimemgr/drm` and triggers the secure time acquisition state transitions.
+Defines how SystemTimeManager detects DRM secure time availability via inotify on `/tmp/systimemgr/drm` and triggers the secure time acquisition state transitions.
 ## Requirements
 ### Requirement: Secure Time Detection via Path Monitor
 
-SystemTimeManager MUST monitor `/run/systimemgr/drm` using inotify. When the file's attributes/timestamps change (e.g., via `touch`), it MUST trigger the secure time acquisition flow.
+SystemTimeManager MUST monitor `/tmp/systimemgr/drm` using inotify. When the file's attributes/timestamps change (e.g., via `touch`), it MUST trigger the secure time acquisition flow.
 
 #### Scenario: DRM file attributes/timestamps updated at runtime
 
-- **WHEN** the path monitor detects an `IN_ATTRIB` event on `/run/systimemgr/drm`
+- **WHEN** the path monitor detects an `IN_ATTRIB` event on `/tmp/systimemgr/drm`
 - **THEN** an `eSYSMGR_EVENT_SECURE_TIME_AVAILABLE` message is sent to the processing queue
 - **AND** the state machine processes the event in the current state
 
 #### Scenario: DRM file already exists on startup
 
-- **WHEN** SystemTimeManager starts and `/run/systimemgr/drm` already exists
+- **WHEN** SystemTimeManager starts and `/tmp/systimemgr/drm` already exists
 - **THEN** a `eSYSMGR_EVENT_SECURE_TIME_AVAILABLE` event is immediately enqueued
 - **AND** the system does not wait for an inotify event to trigger the secure time flow
 

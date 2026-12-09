@@ -10,7 +10,7 @@ Shows the RFC gate decision at construction time, which threads are started when
 sequenceDiagram
     participant main
     participant SysTimeMgr
-    participant PathThread as pathThr\n(inotify /run/systimemgr/)
+    participant PathThread as pathThr\n(inotify /tmp/systimemgr/)
     participant MsgThread as processThr\n(state machine queue)
     participant NtpMon as ntpSyncMonitorThrd
     participant NwSub as nwEventSubscribeThrd
@@ -48,8 +48,8 @@ sequenceDiagram
 
     Note over NtpMon: Kernel NTP synchronised —\nSTA_UNSYNC clear, not TIME_ERROR
 
-    NtpMon->>NtpMon: open(/run/systimemgr/ntp, O_CREAT|O_NOFOLLOW|O_CLOEXEC)\nfutimens() → updates timestamps
-    NtpMon-->>PathThread: inotify IN_ATTRIB fires on /run/systimemgr/ntp
+    NtpMon->>NtpMon: open(/tmp/systimemgr/ntp, O_CREAT|O_NOFOLLOW|O_CLOEXEC)\nfutimens() → updates timestamps
+    NtpMon-->>PathThread: inotify IN_ATTRIB fires on /tmp/systimemgr/ntp
     PathThread->>MsgThread: sendMessage(NTP_AVAILABLE)
     MsgThread->>SysTimeMgr: runStateMachine(NTP_AVAILABLE)
 
