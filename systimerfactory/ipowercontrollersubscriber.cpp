@@ -163,13 +163,12 @@ void IpowerControllerSubscriber::sysTimeMgrPwrEventHandlingThreadFunc()
 			return m_pwrEvtStop || !m_pwrEvtQueue.empty();
 		});
 
-		 if (m_pwrEvtStop)
-		 {
+		if (m_pwrEvtStop)
+		{
 			 break;
-		 }
+		}
 		{
 			/* Extract element, unlock while processing it, relock to re-check the queue */
-			std::unique_lock<std::mutex> queueLock(m_pwrEvtQueueLock);
 			while(!m_pwrEvtQueue.empty())
 			{
 				sysTimeMgrPwrEvent = std::move(m_pwrEvtQueue.front());
