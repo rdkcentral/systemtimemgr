@@ -109,9 +109,10 @@ void IpowerControllerSubscriber::sysTimeMgrPwrEventHandler(const PowerController
 	{
 		std::lock_guard<std::mutex> lock(instance->m_pwrEvtQueueLock);
 		instance->m_pwrEvtQueue.emplace(currentState, newState);
+		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME, "[%s:%d]:Sending Signal to Thread for Processing Callback Event\n", __FUNCTION__, __LINE__);
+		instance->m_pwrEvtCondVar.notify_one();
 	}
-	RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME, "[%s:%d]:Sending Signal to Thread for Processing Callback Event\n", __FUNCTION__, __LINE__);
-	instance->m_pwrEvtCondVar.notify_one();
+	
 	RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Exit \n",__FUNCTION__,__LINE__);
 }
 
@@ -154,18 +155,20 @@ void IpowerControllerSubscriber::sysTimeMgrPwrEventHandlingThreadFunc()
 	SysTimeMgr_Power_Event_State_t sysTimeMgrPwrEvent(POWER_STATE_UNKNOWN,POWER_STATE_UNKNOWN);
 	while (true)
 	{
-		std::unique_lock<std::mutex> lkVar(m_pwrEvtMutexLock);
+		std::unique_lock<std::mutex> queueLock(m_pwrEvtQueueLock);
 		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME, "[%s:%d]: Waiting for Events from Power Manager\n", __FUNCTION__, __LINE__); 
-		/* Wait until the queue is not empty or stop thread is signaled       */
-		m_pwrEvtCondVar.wait(lkVar, [this]
+		/* Wait until the queue is not empty or stop thread is signaled. the queue, stop flag and condvar share one mutex  */
+		m_pwrEvtCondVar.wait(queueLock, [this]
 		{
-			return !m_pwrEvtQueue.empty();
+			return m_pwrEvtStop || !m_pwrEvtQueue.empty();
 		});
-		/* Unlock before processing event from the Queue */
-		lkVar.unlock();		
+
+		 if (m_pwrEvtStop)
+		 {
+			 break;
+		 }
 		{
-			/* Lock, extract element, unlock, process element, lock and check for element availability in queue.
-			After all the elements are processed unlock the queue */
+			/* Extract element, unlock while processing it, relock to re-check the queue */
 			std::unique_lock<std::mutex> queueLock(m_pwrEvtQueueLock);
 			while(!m_pwrEvtQueue.empty())
 			{
@@ -245,21 +248,15 @@ void IpowerControllerSubscriber::sysTimeMgrInitPwrEvt(void)
 
 void IpowerControllerSubscriber::sysTimeMgrDeinitPwrEvt(void)
 {
-	RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Entered \n",__FUNCTION__,__LINE__);
-
-	{
-		/* Notify the Event thread function to Exit, send signal with stop thread true so that the new CB thread exits,
-		    lock Guard is unlocked after out of scope  after this block  */
-		std::lock_guard<std::mutex> lock(m_pwrEvtMutexLock);
-		m_pwrEvtCondVar.notify_one();
-	}
-	
+	RDK_LOG(RDK_LOG_DEBUG,LOG_SYSTIME,"[%s:%d]:Entered \n",__FUNCTION__,__LINE__);	
 	/* Clear the elements of the Queue  */
 	{
+		 /* Set stop and clear the queue under the same mutex the consumer's wait predicate uses */
 		std::lock_guard<std::mutex> lock(m_pwrEvtQueueLock);
+		m_pwrEvtStop = true;
 		m_pwrEvtQueue = std::queue<SysTimeMgr_Power_Event_State_t>();
 	}
-
+    m_pwrEvtCondVar.notify_all();
 	/* Wait until the CB thread finishes and exits*/
 	if (m_sysTimeMgrPwrEvtHandlerThread.joinable())
 	{
