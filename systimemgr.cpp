@@ -118,15 +118,6 @@ void SysTimeMgr::initialize()
 	    while(cfgFile>>category>>type>>objargs)
 	    {
 	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
-				// Time sources may only use the known NTP, DTT, and DRM marker files.
-                       if (category == "timesrc" &&
-                           objargs != "/ntp" && objargs != "/dtt" && objargs != "/drm")
-                       {
-                               RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-                                       "[%s:%d]:Rejecting unsupported time-source argument: %s\n",
-                                       __FUNCTION__, __LINE__, objargs.c_str());
-                               continue;
-                       }
 			if (category == "timesrc")
 			    {
 			    auto* source = createTimeSrc(type, m_directory + objargs);
