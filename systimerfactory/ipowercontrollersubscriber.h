@@ -51,7 +51,7 @@ class IpowerControllerSubscriber:public IarmSubscriber
 		std::queue<SysTimeMgr_Power_Event_State_t> m_pwrEvtQueue;
 		std::mutex m_pwrEvtQueueLock;
 		std::thread m_sysTimeMgrPwrEvtHandlerThread;
-		std::mutex m_pwrEvtMutexLock;
+        bool m_pwrEvtStop = false;
 		std::condition_variable m_pwrEvtCondVar;
 
 	public:
