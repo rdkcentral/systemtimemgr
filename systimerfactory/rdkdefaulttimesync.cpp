@@ -138,6 +138,7 @@ long long RdkDefaultTimeSync::getTime()
 	fstream myfile(m_path.c_str(), std::ios_base::in);
 	if (myfile.is_open())
 	{
+		// a malformed clock file must not feed garbage into time; treat as 0 so build time is used.
 		if (!(myfile >> clock_time))
 		{
 			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
@@ -216,7 +217,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	}
 	else
 	{
-		//Increment by 10 minutes.
+		//Increment by 10 minutes.  Avoid signed overflow when bumping a non-advancing clock by 10 minutes.
 		if (m_currentTime <= LLONG_MAX - 10*60)
 		{
 			m_currentTime += 10*60;
