@@ -75,6 +75,7 @@ class TeeTimeSync: public ITimeSync
 		~TeeTimeSync(){}
 		void  updateTime(long long locTime) {
 			char timeStr[100] = {0};
+			// validate time_t conversion and localtime_r/strftime results;
 			safe_tee_strftime(timeStr, sizeof(timeStr), locTime);
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 #ifdef ENABLE_IARM
