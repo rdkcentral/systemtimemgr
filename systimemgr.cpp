@@ -56,6 +56,14 @@
 #endif
 using namespace std::chrono;
 
+static void format_local_time(char* buf, size_t size, time_t t)
+{
+	struct tm tmv;
+	if (localtime_r(&t, &tmv) == NULL || strftime(buf, size, "%A %c", &tmv) == 0) {
+		snprintf(buf, size, "Invalid time (%lld)", (long long)t);
+	}
+}
+
 
 SysTimeMgr* SysTimeMgr::pInstance = NULL;
 recursive_mutex SysTimeMgr::g_state_mutex;
@@ -110,7 +118,13 @@ void SysTimeMgr::initialize()
 	    while(cfgFile>>category>>type>>objargs)
 	    {
 	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
-		    if (category == "timesrc")
+			   /* Config args must be one filename under m_directory; reject '..' and nested paths so they cannot escape it or traverse a swapped subdirectory. */
+			    if (objargs.size() < 2 || objargs[0] != '/' || objargs.find("..") != string::npos)
+				{
+					 RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Rejecting unsafe config args: %s\n",__FUNCTION__,__LINE__,objargs.c_str());
+                            continue;
+                }
+			if (category == "timesrc")
 			    {
 			    auto* source = createTimeSrc(type, m_directory + objargs);
 			    if (source != nullptr)
@@ -379,10 +393,10 @@ void SysTimeMgr::runNTPSyncMonitor()
         /* Create /tmp/systimemgr/ntp and update its timestamps via futimens()
          * so that the inotify IN_ATTRIB event fires and the path monitor thread
          * reliably dispatches eSYSMGR_EVENT_NTP_AVAILABLE into the state machine.
-         * O_NOFOLLOW|O_CLOEXEC guard against symlink attacks. */
+         * O_NOFOLLOW|O_CLOEXEC guard against symlink attacks. O_NONBLOCK makes a planted FIFO fail with ENXIO instead of hanging. */
         {
             int fd = open((m_directory + "/ntp").c_str(),
-                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY, 0644);
+                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY | O_NONBLOCK, 0644);
             if (fd >= 0)
             {
                 struct timespec ts[2];
@@ -404,7 +418,7 @@ void SysTimeMgr::runNTPSyncMonitor()
          * symlink/hardlink attacks when running with elevated privileges. */
         {
             int fd = open("/tmp/clock-event",
-                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0644);
+                          O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0644);
             if (fd >= 0)
                 close(fd);
             else
@@ -414,10 +428,12 @@ void SysTimeMgr::runNTPSyncMonitor()
         }
 
         /* Write NTP sync status to /tmp/ntp_status — O_NOFOLLOW|O_CLOEXEC
-         * guards against symlink attacks; write() return value is checked. */
+         * guards against symlink attacks; write() return value is checked.
+		 * O_NONBLOCK makes a planted FIFO fail with ENXIO instead of hanging. 
+		 */
         {
             int fd = open("/tmp/ntp_status",
-                          O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
+                          O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0644);
             if (fd >= 0)
             {
                 const char* status = "Synchronized\n";
@@ -498,7 +514,7 @@ void SysTimeMgr::runTimer()
 	}
 }
 
-// Users allowed to own marker files. Add entries here if other users need to create markers.
+//Only regular files owned by a listed user count as markers; Add entries here if other users need to create markers.
 static const std::vector<std::string> g_trustedMarkerUsers = { "root", "systemd-timesync" };
 
 static bool isTrustedMarker(const string& path)
@@ -905,8 +921,8 @@ void SysTimeMgr::publishStatus(publishEvent event,string message)
 	time_t monotimeinSec = time(NULL);
 	char timeStr[100] = {0};
 	char monotimeStr[100] = {0};
-	strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&timeinSec));
-	strftime(monotimeStr, sizeof(monotimeStr), "%A %c", localtime(&monotimeinSec));
+	format_local_time(timeStr, sizeof(timeStr), timeinSec);
+	format_local_time(monotimeStr, sizeof(monotimeStr), monotimeinSec);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Published = %ld, Converted Real Time(included in published time): %s, Converted Monotonic Time = %s \n",__FUNCTION__,__LINE__,timeinSec,timeStr,monotimeStr); 
 	snprintf(msg.currentTime, cTIMER_STATUS_MESSAGE_LENGTH, "%s", std::to_string(timeinSec).c_str());   //CID:277715  Buffer not null terminated
 	m_publish->publish(cTIMER_STATUS_UPDATE,&msg);
@@ -970,8 +986,8 @@ void SysTimeMgr::getTimeStatus(TimerMsg* pMsg)
 	time_t monotimeinSec = time(NULL);
 	char timeStr[100] = {0};
 	char monotimeStr[100] = {0};
-	strftime(timeStr, sizeof(timeStr), "%A %c", localtime(&timeinSec));
-	strftime(monotimeStr, sizeof(monotimeStr), "%A %c", localtime(&monotimeinSec));
+	format_local_time(timeStr, sizeof(timeStr), timeinSec);
+	format_local_time(monotimeStr, sizeof(monotimeStr), monotimeinSec);
 	RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:TIME Returning for Query = %ld, Converted Real Time(included in TimeMsg): %s, Converted Monotonic Time = %s \n",__FUNCTION__,__LINE__,timeinSec,timeStr,monotimeStr); 
 	snprintf(pMsg->currentTime, cTIMER_STATUS_MESSAGE_LENGTH, "%s", std::to_string(timeinSec).c_str());   //CID:277708 Buffer not null terminated
 }
