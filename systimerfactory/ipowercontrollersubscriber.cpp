@@ -155,6 +155,7 @@ void IpowerControllerSubscriber::sysTimeMgrPwrEventHandlingThreadFunc()
 	SysTimeMgr_Power_Event_State_t sysTimeMgrPwrEvent(POWER_STATE_UNKNOWN,POWER_STATE_UNKNOWN);
 	while (true)
 	{
+		// enqueue and notify under the same mutex the consumer waits on, so a wakeup cannot be lost.
 		std::unique_lock<std::mutex> queueLock(m_pwrEvtQueueLock);
 		RDK_LOG(RDK_LOG_INFO, LOG_SYSTIME, "[%s:%d]: Waiting for Events from Power Manager\n", __FUNCTION__, __LINE__); 
 		/* Wait until the queue is not empty or stop thread is signaled. the queue, stop flag and condvar share one mutex  */
