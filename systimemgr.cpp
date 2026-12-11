@@ -114,10 +114,11 @@ void SysTimeMgr::initialize()
 
     if (cfgFile.is_open())
     {
-	    string category,type,objargs;  /**** TBD remove ***/
+	    string category,type,objargs;
 	    while(cfgFile>>category>>type>>objargs)
 	    {
-	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:DBG:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
+	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
+			   /* Config args must be one filename under m_directory; reject '..' and nested paths so they cannot escape it or traverse a swapped subdirectory. */
 			    if (objargs.size() < 2 || objargs[0] != '/' || objargs.find("..") != string::npos)
 				{
 					 RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Rejecting unsafe config args: %s\n",__FUNCTION__,__LINE__,objargs.c_str());
@@ -513,7 +514,7 @@ void SysTimeMgr::runTimer()
 	}
 }
 
-// Users allowed to own marker files. Add entries here if other users need to create markers.
+//Only regular files owned by a listed user count as markers; Add entries here if other users need to create markers.
 static const std::vector<std::string> g_trustedMarkerUsers = { "root", "systemd-timesync" };
 
 static bool isTrustedMarker(const string& path)
