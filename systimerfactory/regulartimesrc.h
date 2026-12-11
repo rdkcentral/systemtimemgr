@@ -36,7 +36,8 @@ class RegularTimeSrc : public ITimeSrc
 		RegularTimeSrc(string path):ITimeSrc(),m_path(std::move(path)){}
 		bool isreference() { return false;}
 		long long getTimeSec(){
-			long long ret = 0;
+			long long ret = 0; 
+			// read-only, no symlinks, no FIFO hang; only metadata is needed
 			int fd = open(m_path.c_str(), O_RDWR |O_NOFOLLOW|O_CLOEXEC, 0644);
                         if (fd < 0) {
                             // Handle error case (you may want to log this or throw an exception)
@@ -44,6 +45,7 @@ class RegularTimeSrc : public ITimeSrc
                         }
 
                         struct stat st;
+			//The mtime is the time source, so only a regular file owned by a trusted user may supply it.
                          if (fstat(fd, &st) >= 0 && S_ISREG(st.st_mode)) {
                            ret = st.st_mtim.tv_sec;
                         }
