@@ -45,7 +45,7 @@ class RegularTimeSrc : public ITimeSrc
                         }
 
                         struct stat st;
-			//The mtime is the time source, so only a regular file owned by a trusted user may supply it.
+			// The mtime is the time source; accept only regular files.
                          if (fstat(fd, &st) >= 0 && S_ISREG(st.st_mode)) {
                            ret = st.st_mtim.tv_sec;
                         }
