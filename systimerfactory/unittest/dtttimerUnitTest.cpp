@@ -69,7 +69,7 @@ TEST_F(dttTestFixture, getTimeSecTestwithSuccessNoinfo){
     EXPECT_CALL(*Test, getReturnValue("org.rdk.MediaSystem.1.getBroadcastTimeInfo",_)).Times(1).WillOnce(Return(value));
     
     //ASSERT
-    ASSERT_THROW(TestDttTime.getTimeSec(), std::invalid_argument);
+    ASSERT_EQ(TestDttTime.getTimeSec(), 0);
 }
 
 TEST_F(dttTestFixture, getTimeSecTestwithSuccessInfo){
@@ -84,6 +84,32 @@ TEST_F(dttTestFixture, getTimeSecTestwithSuccessInfo){
     //ASSERT
     ASSERT_EQ(TestDttTime.getTimeSec(), 1234567890); 
 }
+
+TEST_F(dttTestFixture, getTimeSecTestRejectsTrailingJunk){
+    DttTimeSrc TestDttTime(DTT_TEST_FILE);
+    value["success"] = true;
+    value["info"]["timeUtc"] = "1234567890junk";
+    EXPECT_CALL(*Test, getReturnValue("Controller.1.activate",_)).Times(1).WillOnce(Return(value));
+    EXPECT_CALL(*Test, getReturnValue("org.rdk.MediaSystem.1.getBroadcastTimeInfo",_)).Times(1).WillOnce(Return(value));
+    ASSERT_EQ(TestDttTime.getTimeSec(), 0);
+}
+TEST_F(dttTestFixture, getTimeSecTestRejectsNegative){
+    DttTimeSrc TestDttTime(DTT_TEST_FILE);
+    value["success"] = true;
+    value["info"]["timeUtc"] = "-5";
+    EXPECT_CALL(*Test, getReturnValue("Controller.1.activate",_)).Times(1).WillOnce(Return(value));
+    EXPECT_CALL(*Test, getReturnValue("org.rdk.MediaSystem.1.getBroadcastTimeInfo",_)).Times(1).WillOnce(Return(value));
+    ASSERT_EQ(TestDttTime.getTimeSec(), 0);
+}
+TEST_F(dttTestFixture, getTimeSecTestOutOfRangeValue){
+    DttTimeSrc TestDttTime(DTT_TEST_FILE);
+    value["success"] = true;
+    value["info"]["timeUtc"] = "999999999999999999999999999999";
+    EXPECT_CALL(*Test, getReturnValue("Controller.1.activate",_)).Times(1).WillOnce(Return(value));
+    EXPECT_CALL(*Test, getReturnValue("org.rdk.MediaSystem.1.getBroadcastTimeInfo",_)).Times(1).WillOnce(Return(value));
+    ASSERT_EQ(TestDttTime.getTimeSec(), 0);
+}
+
 TEST_F(dttTestFixture, getTimeSecTestActivateonce){
    
     //ARRANGE
@@ -101,7 +127,7 @@ TEST_F(dttTestFixture, getTimeSecTestActivateonce){
     .Times(2)
     .WillOnce(Return(value));
     ASSERT_EQ(TestDttTime.getTimeSec(), 1234567890);
-    ASSERT_ANY_THROW(TestDttTime.getTimeSec());
+    ASSERT_EQ(TestDttTime.getTimeSec(), 0);
 
 }
 TEST_F(dttTestFixture, getTimeSecTestActivateonceNegetive){
