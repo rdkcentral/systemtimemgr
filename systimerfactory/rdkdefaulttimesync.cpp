@@ -210,7 +210,7 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]: Clock_gettime Call succeeded with REAL time.\n",__FUNCTION__,__LINE__);
 	   }
 	}
-	// Validate and update m_currentTime with safety checks
+
 	if (updatetime >= m_currentTime)
 	{
 		//Time can be advanced since time is greater than previous time.
@@ -218,17 +218,8 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	}
 	else
 	{
-		//Increment by 10 minutes.  Avoid signed overflow when bumping a non-advancing clock by 10 minutes.
-		if (m_currentTime <= LLONG_MAX - 10*60)
-		{
-			m_currentTime += 10*60;
-		}
-		else
-		{
-			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
-					"[%s:%d]: Time increment would overflow\n",
-					__FUNCTION__, __LINE__);
-		}
+		//Increment by 10 minutes.  
+		m_currentTime += 10*60;
 	}
 
 	memset(timeStr, 0, sizeof(timeStr));
