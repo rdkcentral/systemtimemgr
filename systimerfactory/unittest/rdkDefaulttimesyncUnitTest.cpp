@@ -17,6 +17,9 @@
  */
 
 #include "gtest/gtest.h"
+#include <climits>
+#include <cstdio>
+#include <cstring>
 #define _IRDKLOG_H_
 #define RDK_LOG(level, module, format, ...) printf("[%s:%s]" format, #level, #module, __VA_ARGS__)
 #include "rdkdefaulttimesync.h"
@@ -24,7 +27,40 @@
 
 using namespace testing;
 
+TEST(RdkDefaultTimeSyncTest, safeStrftimeHandlesFormattingFailures) {
+    char validBuffer[100] = {};
+    EXPECT_TRUE(safe_strftime(validBuffer, sizeof(validBuffer), 1640995200));
+    EXPECT_NE(validBuffer[0], '\0');
 
+    char invalidBuffer[100];
+    std::memset(invalidBuffer, 'x', sizeof(invalidBuffer));
+    EXPECT_FALSE(safe_strftime(invalidBuffer, sizeof(invalidBuffer), LLONG_MAX));
+    EXPECT_NE(std::memchr(invalidBuffer, '\0', sizeof(invalidBuffer)), nullptr);
+    EXPECT_NE(std::string(invalidBuffer).find("Invalid time ("), std::string::npos);
+
+    char smallBuffer[8];
+    std::memset(smallBuffer, 'x', sizeof(smallBuffer));
+    EXPECT_FALSE(safe_strftime(smallBuffer, sizeof(smallBuffer), 0));
+    EXPECT_EQ(smallBuffer[sizeof(smallBuffer) - 1], '\0');
+}
+
+TEST(RdkDefaultTimeSyncTest, malformedClockFileFallsBackToBuildTime) {
+    const std::string path = "/tmp/rdkdefaulttimesync_clock_" +
+            std::to_string(getpid()) + ".txt";
+
+    std::ofstream versionFile("/version.txt");
+    versionFile << "BUILD_TIME=\"2022-01-01 00:00:00\"\n";
+    versionFile.close();
+
+    std::ofstream clockFile(path);
+    clockFile << "invalid\n";
+    clockFile.close();
+
+    RdkDefaultTimeSync timeSync(path);
+    EXPECT_EQ(timeSync.getTime(), 1640995200);
+
+    std::remove(path.c_str());
+}
 
 TEST(RdkDefaultTimeSyncTest, getTimeBuildTimeTest) {
     // Arrange
