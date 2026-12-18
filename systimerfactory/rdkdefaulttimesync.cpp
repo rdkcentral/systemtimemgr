@@ -138,7 +138,8 @@ long long RdkDefaultTimeSync::getTime()
 	fstream myfile(m_path.c_str(), std::ios_base::in);
 	if (myfile.is_open())
 	{
-		// a malformed clock file must not feed garbage into time; treat as 0 so build time is used.
+		// Validate clock time read from file to handle invalid or out-of-range values.
+       // If extraction fails, set clock_time to 0 so that build time is used as fallback.
 		if (!(myfile >> clock_time))
 		{
 			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
