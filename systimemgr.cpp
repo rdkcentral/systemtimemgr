@@ -119,7 +119,7 @@ void SysTimeMgr::initialize()
 	    {
 	            RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Initializing Src and Syncs. Category = %s, Type = %s, Args = %s.\n",__FUNCTION__,__LINE__,category.c_str(),type.c_str(),objargs.c_str());
 			   /* Config args must be one filename under m_directory; reject '..' and nested paths so they cannot escape it or traverse a swapped subdirectory. */
-			    if (objargs.size() < 2 || objargs[0] != '/' || objargs.find("..") != string::npos)
+			    if (objargs.size() < 2 || objargs[0] != '/' || objargs.find('/', 1) != string::npos || objargs.find("..") != string::npos)
 				{
 					 RDK_LOG(RDK_LOG_ERROR,LOG_SYSTIME,"[%s:%d]:Rejecting unsafe config args: %s\n",__FUNCTION__,__LINE__,objargs.c_str());
                             continue;
