@@ -76,7 +76,14 @@ class TeeTimeSync: public ITimeSync
 		void  updateTime(long long locTime) {
 			char timeStr[100] = {0};
 			// validate time_t conversion and localtime_r/strftime results;
-			safe_tee_strftime(timeStr, sizeof(timeStr), locTime);
+			if (!safe_tee_strftime(timeStr, sizeof(timeStr), locTime)) {
+				time_t candidate = static_cast<time_t>(locTime);
+				struct tm converted {};
+				if (static_cast<long long>(candidate) != locTime ||
+					localtime_r(&candidate, &converted) == nullptr) {
+					return;
+				}
+			}
 			RDK_LOG(RDK_LOG_INFO,LOG_SYSTIME,"[%s:%d]:Updating Time. Converted Time: %s , Actual value passed:%lld, \n",__FUNCTION__,__LINE__,timeStr,locTime);
 #ifdef ENABLE_IARM
 			IARM_Bus_MFRLib_SecureTime_Param param = (IARM_Bus_MFRLib_SecureTime_Param)locTime;
