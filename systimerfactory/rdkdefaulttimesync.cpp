@@ -187,6 +187,16 @@ void  RdkDefaultTimeSync::updateTime(long long locTime)
 	// Log the input time
 	if (!safe_strftime(timeStr, sizeof(timeStr), locTime))
 	{
+		time_t candidate = static_cast<time_t>(locTime);
+		struct tm converted {};
+		if (static_cast<long long>(candidate) != locTime ||
+			localtime_r(&candidate, &converted) == nullptr)
+		{
+			RDK_LOG(RDK_LOG_ERROR, LOG_SYSTIME,
+					"[%s:%d]:Rejecting invalid input time %lld\n",
+					__FUNCTION__, __LINE__, locTime);
+			return;
+		}
 		RDK_LOG(RDK_LOG_WARN, LOG_SYSTIME,
 				"[%s:%d]:Failed to format input time %lld\n",
 				__FUNCTION__, __LINE__, locTime);
