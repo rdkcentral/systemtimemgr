@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <thread>
+#include <vector>
 #include "ipowercontrollersubscriber.h"
 #include "ipowercontrollersubscriber.cpp"
 #include "iarmsubscribe.cpp"
@@ -179,6 +180,16 @@ public:
         std::lock_guard<std::mutex> lock(m_pwrEvtQueueLock);
         return m_pwrEvtQueue.front();
     }
+    std::vector<SysTimeMgr_Power_Event_State_t> queuedEvents() {
+        std::lock_guard<std::mutex> lock(m_pwrEvtQueueLock);
+        auto events = m_pwrEvtQueue;
+        std::vector<SysTimeMgr_Power_Event_State_t> queued;
+        while (!events.empty()) {
+            queued.push_back(events.front());
+            events.pop();
+        }
+        return queued;
+    }
     void clearQueue() {
         std::lock_guard<std::mutex> lock(m_pwrEvtQueueLock);
         m_pwrEvtQueue = std::queue<SysTimeMgr_Power_Event_State_t>();
@@ -212,6 +223,30 @@ TEST_F(IpowerControllerSubscriberTest, SysTimeMgrPwrEventHandler_EnqueuesEventAn
 
     EXPECT_TRUE(signaled);
 
+}
+
+TEST_F(IpowerControllerSubscriberTest, SysTimeMgrPwrEventHandler_QueuesMultipleDeepSleepTransitions) {
+    TestableSubscriber subscriber("test_subscriber");
+    subscriber.clearQueue();
+
+    const std::vector<SysTimeMgr_Power_Event_State_t> expected = {
+        {POWER_STATE_ON, POWER_STATE_STANDBY_DEEP_SLEEP},
+        {POWER_STATE_STANDBY_DEEP_SLEEP, POWER_STATE_ON},
+        {POWER_STATE_ON, POWER_STATE_STANDBY_DEEP_SLEEP},
+        {POWER_STATE_STANDBY_DEEP_SLEEP, POWER_STATE_STANDBY_LIGHT_SLEEP},
+    };
+
+    for (const auto& event : expected) {
+        IpowerControllerSubscriber::sysTimeMgrPwrEventHandler(
+            event.currentState, event.newState, nullptr);
+    }
+
+    const auto queued = subscriber.queuedEvents();
+    ASSERT_EQ(queued.size(), expected.size());
+    for (size_t i = 0; i < expected.size(); ++i) {
+        EXPECT_EQ(queued[i].currentState, expected[i].currentState);
+        EXPECT_EQ(queued[i].newState, expected[i].newState);
+    }
 }
 
 
